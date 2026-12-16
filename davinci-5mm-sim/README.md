@@ -1,7 +1,7 @@
 # 5 mm instrument simulator
 
 Live control of a simulated da Vinci Classic arm (PSM) holding Intuitive's 5 mm snake-wrist
-round tip scissors (400141). It runs on MuJoCo, with mouse, keyboard or gamepad.
+round tip scissors (400141). It runs on MuJoCo. A gamepad moves the instrument and the mouse moves the view.
 
 Research and training simulation only. Do not use it to command a real robot without
 separate validation.
@@ -13,28 +13,36 @@ You need 64-bit [Python 3.11 or newer](https://www.python.org/downloads/) and
 
 1. Double-click `setup.bat` once. It installs the packages, downloads the 3D meshes and runs the checks.
 2. Double-click `run.bat`.
-3. Press **Enter** to take control and **Esc** to let go.
+3. Connect a gamepad and press **Start** to take or release control.
 
 If the meshes cannot be downloaded, the simulator uses simple shapes with the same motion.
 
 ## Controls
 
-| Action | Mouse and keyboard | Gamepad (Xbox names) |
-|---|---|---|
-| Take or release control | Enter (Esc releases) | Start |
-| Clutch: tool holds still | Space, held | A, held |
-| Move tip left, right, up, down | Mouse, or W A S D | Left stick |
-| Move tip in and out | Wheel, or R F | D-pad up, down |
-| Point the jaws | Right button + mouse, or arrows | Right stick |
-| Roll | Q E | Bumpers |
-| Close jaws | Left button, or C | Right trigger (proportional) |
-| Jaw opening | Z X | D-pad left, right |
-| Motion scale | - = (Shift for fine motion) | X Y |
-| Change view | V | B |
-| Home, help | Backspace, F1 | |
+| Instrument | Gamepad (Xbox names) |
+|---|---|
+| Take or release control | Start |
+| Clutch: tool holds still | A, held |
+| Move tip left, right, up, down | Left stick |
+| Move tip in and out | D-pad up, down |
+| Point the jaws | Right stick |
+| Roll | Bumpers |
+| Close jaws | Right trigger (proportional) |
+| Jaw opening | D-pad left, right |
+| Motion scale | X, Y |
+| Fine motion | Left trigger, held |
+| Return to start position | Back |
+| Show or hide the instructions | B |
 
-All motion follows the current view. While control is released, the mouse turns, pans and zooms the view.
-Sensitivities are at the top of `psm5mm/inputs.py`.
+| View | Mouse |
+|---|---|
+| Rotate | Left drag |
+| Pan | Right or middle drag |
+| Zoom | Wheel |
+| Reset | Double-click |
+
+Tool motion follows the current view. Control is released if the gamepad is unplugged or
+another window comes to the front. Speeds are at the top of `psm5mm/inputs.py`.
 
 ## Layout
 
@@ -42,9 +50,9 @@ Sensitivities are at the top of `psm5mm/inputs.py`.
 |---|---|
 | `psm5mm/kinematics.py` | Arm and wrist geometry, limits, Jacobian |
 | `psm5mm/control.py` | Clutch, joint and speed limits, inverse kinematics. Independent of the simulator |
-| `psm5mm/inputs.py` | Mouse, keyboard, gamepad |
+| `psm5mm/inputs.py` | Gamepad |
 | `psm5mm/model.py` | MuJoCo model, servos, scene |
-| `psm5mm/app.py` | Window and main loop |
+| `psm5mm/app.py` | Window, mouse view control and main loop |
 
 Joint names and order follow the da Vinci Research Kit (dVRK).
 Run the tests with `.venv\Scripts\python -m pytest`.

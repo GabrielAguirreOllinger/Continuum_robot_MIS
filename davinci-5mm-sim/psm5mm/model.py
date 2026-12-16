@@ -87,7 +87,7 @@ def _scene(spec):
     w, G = spec.worldbody, mujoco.mjtGeom
     tex = spec.add_texture(name="grid", type=mujoco.mjtTexture.mjTEXTURE_2D,
                            builtin=mujoco.mjtBuiltin.mjBUILTIN_CHECKER, width=256, height=256,
-                           rgb1=[.80, .60, .56], rgb2=[.74, .53, .50])
+                           rgb1=[1, 1, 1], rgb2=[.83, .83, .83])
     mat = spec.add_material(name="grid", texrepeat=[50, 50], texuniform=True)
     mat.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = tex.name
     w.add_geom(type=G.mjGEOM_PLANE, size=[.1, .1, .01], pos=[0, 0, -.17], material="grid")
@@ -100,11 +100,12 @@ def _scene(spec):
     w.add_light(pos=[.06, -.06, -.03], dir=[-.45, .45, -1], cutoff=70, exponent=2,
                 type=mujoco.mjtLightType.mjLIGHT_SPOT, diffuse=[.55, .55, .55])
     spec.add_texture(name="sky", type=mujoco.mjtTexture.mjTEXTURE_SKYBOX,
-                     builtin=mujoco.mjtBuiltin.mjBUILTIN_GRADIENT, width=128, height=768,
-                     rgb1=[.22, .25, .30], rgb2=[.08, .09, .11])
+                     builtin=mujoco.mjtBuiltin.mjBUILTIN_FLAT, width=128, height=768,
+                     rgb1=[1, 1, 1], rgb2=[1, 1, 1])
     v = spec.visual
     v.headlight.ambient, v.headlight.diffuse = [.35] * 3, [.45] * 3
     v.map.znear, v.map.zfar = .005, 20
+    v.map.shadowscale = 1                        # shadow map covers the whole light cone
     v.quality.shadowsize, v.quality.offsamples = 4096, 4
     v.global_.offwidth, v.global_.offheight = 1920, 1080
     spec.stat.extent, spec.stat.center = .4, [0, 0, -.05]

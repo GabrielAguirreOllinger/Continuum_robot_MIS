@@ -3,14 +3,14 @@ import numpy as np
 import pytest
 
 from psm5mm import control as C, kinematics as K
-from psm5mm.app import VIEWS, camera_axes
+from psm5mm.app import VIEW as START_VIEW, camera_axes
 from psm5mm.model import build, joint_positions, set_pose
 
 DT = .005
 
 
 class Cam:
-    azimuth, elevation = VIEWS[0][3:]
+    azimuth, elevation = START_VIEW[2:]
 
 
 VIEW = camera_axes(Cam)
