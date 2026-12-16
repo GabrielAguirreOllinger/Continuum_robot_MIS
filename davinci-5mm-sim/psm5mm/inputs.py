@@ -26,6 +26,7 @@ class Gamepad:
         self.scale_i = 2
         self.opening = JAW_HOME      # jaw angle when the trigger is released
         self.name = None
+        self.problem = "no gamepad found"   # shown while there is no name
         self._was = []
 
     @property
@@ -48,6 +49,12 @@ class Gamepad:
                     self._was = held
                     return list(state.axes), held, [h and not w for h, w in zip(held, was)]
         self.name, self._was = None, []
+        self.problem = "no gamepad found"
+        for jid in range(glfw.JOYSTICK_1, glfw.JOYSTICK_LAST + 1):
+            if glfw.joystick_present(jid):       # seen, but its button layout is unknown
+                name = glfw.get_joystick_name(jid)
+                name = name.decode() if isinstance(name, bytes) else name
+                self.problem = f"unknown gamepad: {name} {glfw.get_joystick_guid(jid)}"
         return None
 
     @staticmethod
@@ -55,7 +62,7 @@ class Gamepad:
         return bool(pad and pad[1][glfw.GAMEPAD_BUTTON_A])
 
     def command(self, dt, pad):
-        """Motion during dt. Call only while in control and not clutched."""
+        """Motion during dt. Call only while not paused and not clutched."""
         a, held, _ = pad
 
         def pair(plus, minus):

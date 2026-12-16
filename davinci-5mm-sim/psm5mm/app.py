@@ -11,17 +11,19 @@ import numpy as np
 from . import kinematics as K
 from .control import Teleop
 from .inputs import Gamepad
-from .model import TIMESTEP, build, joint_positions, set_pose
+from .model import TIMESTEP, build, set_pose
 
 CONTROL_DT = 0.005
 # lookat, distance, azimuth, elevation
 VIEW = ((0, 0, -.145), .11, 90, -35)
-INSET = ((0, 0, -.075), .28, 35, -10)
-HELP_KEYS = ("GAMEPAD\nStart\nA (hold)\nLeft stick\nD-pad up, down\nRight stick\nBumpers\n"
-             "Right trigger\nD-pad left, right\nX, Y\nLeft trigger (hold)\nBack\nB")
-HELP_TEXT = (" \ntake or release control\nclutch: tool holds still\nmove tip in the view\n"
-             "move tip in and out\npoint the jaws\nroll\nclose jaws\njaw opening\n"
-             "motion scale\nfine motion\nreturn to start position\nshow or hide this list")
+# Button names as printed on a DualShock 4 style gamepad, such as the GAMINJA P48
+HELP_KEYS = ("GAMEPAD\nLeft stick\nD-pad up, down\nRight stick\nL1, R1\nR2\n"
+             "D-pad left, right\nL2 (hold)\nSquare, Triangle\nCross (hold)\nOPTIONS\n"
+             "SHARE\nCircle")
+HELP_TEXT = (" \nmove tip in the view\nmove tip in and out\npoint the jaws\nroll\nclose jaws\n"
+             "jaw opening\nfine motion\nmotion scale down, up\nclutch: tool holds still\n"
+             "pause or resume control\nreturn to start position\nshow or hide this list")
+TITLE = "5 mm instrument simulator"
 
 
 def camera_axes(cam):
@@ -38,7 +40,7 @@ class App:
             raise SystemExit("Could not start the graphics window system (GLFW).")
         self.model, self.data = build(simple)
         glfw.window_hint(glfw.SAMPLES, 4)
-        self.win = glfw.create_window(1280, 800, "5 mm instrument simulator", None, None)
+        self.win = glfw.create_window(1280, 800, TITLE, None, None)
         if not self.win:
             glfw.terminate()
             raise SystemExit("Could not open an OpenGL window. Update the graphics driver.")
@@ -47,13 +49,13 @@ class App:
         self.teleop = Teleop()
         self.pad = Gamepad()
         self.cursor = None
-        self.active = False        # has the person taken control?
+        self.active = True         # False while paused with OPTIONS
+        self.title = TITLE
         self.clutch = False
         self.help = True
         self.opt = mujoco.MjvOption()
-        self.cam, self.inset = mujoco.MjvCamera(), mujoco.MjvCamera()
+        self.cam = mujoco.MjvCamera()
         self._aim(self.cam, VIEW)
-        self._aim(self.inset, INSET)
         self.scene = mujoco.MjvScene(self.model, maxgeom=500)
         self.ctx = mujoco.MjrContext(self.model, self._font_scale())
         self.home()
@@ -104,9 +106,7 @@ class App:
         self.cam.distance = float(np.clip(self.cam.distance * .9**dy, .03, 3))
 
     def pad_buttons(self, pad):
-        # Unplugged, or another window is in front: let go of the tool
-        if not pad or not glfw.get_window_attrib(self.win, glfw.FOCUSED):
-            self.active = False
+        if not pad:
             return
         new = pad[2]
         if new[glfw.GAMEPAD_BUTTON_START]:
@@ -123,7 +123,7 @@ class App:
     # --- one control period, then physics
     def tick(self, pad):
         self.clutch = self.pad.clutched(pad)
-        moving = self.active and not self.clutch
+        moving = bool(pad) and self.active and not self.clutch
         if moving:
             cmd = self.pad.command(CONTROL_DT, pad)
             self.teleop.update(cmd, camera_axes(self.cam), CONTROL_DT)
@@ -141,27 +141,21 @@ class App:
             return
         full = mujoco.MjrRect(0, 0, w, h)
         self._render(full, self.cam)
-        x, y, iw, ih = w - w // 4 - 12, 12, w // 4, h // 3
-        mujoco.mjr_rectangle(mujoco.MjrRect(x - 2, y - 2, iw + 4, ih + 4), .6, .6, .6, 1)
-        self._render(mujoco.MjrRect(x, y, iw, ih), self.inset)
-        q = joint_positions(self.data)
-        state = "CONTROL" if self.active else "RELEASED - press Start"
-        if not self.pad.name:
-            state = "CONNECT A GAMEPAD"
-        if self.active and self.clutch:
-            state = "CLUTCH - tool holds still"
-        limits = [n.replace("_", " ") for n, s in zip(K.JOINTS, self.teleop.stopped) if s]
-        names = "State\nScale\nGamepad\nWrist pitch, yaw\nRoll\nJaw\nInsertion\nAt limit"
-        deg = np.round(np.degrees(q)) + 0.0     # + 0.0 turns -0 into 0
-        values = (f"{state}\n{self.pad.scale:g}\n"
-                  f"{self.pad.name or 'none'}\n{deg[4]:.0f}, {deg[5]:.0f} deg\n{deg[3]:.0f} deg\n"
-                  f"{deg[6]:.0f} deg\n{q[2]*1e3:.0f} mm\n{', '.join(limits) or '-'}")
-        self._table(full, names, values, top=True)
         if self.help:
-            self._table(full, HELP_KEYS, HELP_TEXT, top=False)
+            self._table(HELP_KEYS, HELP_TEXT)
 
-    def _table(self, full, left, right, top):
-        """Two columns of dark text on a light panel, at the left of the window."""
+    def show_status(self):
+        """Gamepad name and state, in the window's title bar."""
+        status = self.pad.name or self.pad.problem
+        if self.pad.name and not self.active:
+            status += " - PAUSED, press OPTIONS"
+        title = f"{TITLE} - {status}"
+        if title != self.title:
+            glfw.set_window_title(self.win, title)
+            self.title = title
+
+    def _table(self, left, right):
+        """Two columns of dark text on a light panel, at the bottom left."""
         cols = [left.split("\n"), right.split("\n")]
         line, gap = round(self.ctx.charHeight * 1.15), 10
 
@@ -169,7 +163,7 @@ class App:
             return sum(int(self.ctx.charWidth[ord(c) if ord(c) < 127 else 63]) for c in t)
         wide = [max(map(width, c)) for c in cols]
         w, h = sum(wide) + 3 * gap, line * len(cols[0]) + gap
-        y0 = full.height - h - 12 if top else 12
+        y0 = 12
         mujoco.mjr_rectangle(mujoco.MjrRect(11, y0 - 1, w + 2, h + 2), .6, .6, .6, 1)
         mujoco.mjr_rectangle(mujoco.MjrRect(12, y0, w, h), .97, .97, .97, 1)
         for x, col, shade in ((gap, cols[0], .35), (2 * gap + wide[0], cols[1], .05)):
@@ -196,6 +190,7 @@ class App:
             glfw.poll_events()
             pad = self.pad.read()
             self.pad_buttons(pad)
+            self.show_status()
             now = time.perf_counter()
             owed = min(owed + now - last, .1)      # after a stall, skip time rather than race
             last = now

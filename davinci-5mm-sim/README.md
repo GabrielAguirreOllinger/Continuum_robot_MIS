@@ -13,26 +13,28 @@ You need 64-bit [Python 3.11 or newer](https://www.python.org/downloads/) and
 
 1. Double-click `setup.bat` once. It installs the packages, downloads the 3D meshes and runs the checks.
 2. Double-click `run.bat`.
-3. Connect a gamepad and press **Start** to take or release control.
+3. Connect a gamepad. It controls the instrument straight away; **OPTIONS** pauses.
 
 If the meshes cannot be downloaded, the simulator uses simple shapes with the same motion.
 
 ## Controls
 
-| Instrument | Gamepad (Xbox names) |
-|---|---|
-| Take or release control | Start |
-| Clutch: tool holds still | A, held |
-| Move tip left, right, up, down | Left stick |
-| Move tip in and out | D-pad up, down |
-| Point the jaws | Right stick |
-| Roll | Bumpers |
-| Close jaws | Right trigger (proportional) |
-| Jaw opening | D-pad left, right |
-| Motion scale | X, Y |
-| Fine motion | Left trigger, held |
-| Return to start position | Back |
-| Show or hide the instructions | B |
+Button names are those of a DualShock 4 style gamepad, such as the GAMINJA P48.
+
+| Instrument | Gamepad | Xbox name |
+|---|---|---|
+| Move tip left, right, up, down | Left stick | |
+| Move tip in and out | D-pad up, down | |
+| Point the jaws | Right stick | |
+| Roll | L1, R1 | LB, RB |
+| Close jaws | R2 (proportional) | RT |
+| Jaw opening | D-pad left, right | |
+| Fine motion | L2, held | LT |
+| Motion scale down, up | Square, Triangle | X, Y |
+| Clutch: tool holds still | Cross, held | A |
+| Pause or resume control | OPTIONS | Start |
+| Return to start position | SHARE | Back |
+| Show or hide the instructions | Circle | B |
 
 | View | Mouse |
 |---|---|
@@ -41,8 +43,9 @@ If the meshes cannot be downloaded, the simulator uses simple shapes with the sa
 | Zoom | Wheel |
 | Reset | Double-click |
 
-Tool motion follows the current view. Control is released if the gamepad is unplugged or
-another window comes to the front. Speeds are at the top of `psm5mm/inputs.py`.
+Tool motion follows the current view. The window's title bar shows the gamepad's name, or why
+none is in use. The gamepad also works while another window is in front; press OPTIONS to pause.
+Speeds are at the top of `psm5mm/inputs.py`.
 
 ## Layout
 
