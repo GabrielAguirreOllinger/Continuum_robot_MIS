@@ -1,0 +1,634 @@
+<robot name="PSM1">
+  
+  
+  <link name="world" />
+  
+  <link name="PSM1_RCM_link">
+    
+    <visual>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <sphere radius="0.015" />
+      </geometry>
+      <material name="RCM_Red">
+        <color rgba="0.8 0.1 0.1 0.6" />
+      </material>
+    </visual>
+  </link>
+  <joint name="PSM1_rcm_fixed" type="fixed">
+    <parent link="world" />
+    <child link="PSM1_RCM_link" />
+    <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+  </joint>
+  
+  <joint name="PSM1_base_fixed" type="fixed">
+    <parent link="PSM1_RCM_link" />
+    <child link="PSM1_base_link" />
+    <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+  </joint>
+  
+  
+  <link name="PSM1_base_link">
+    <visual>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 -0.4864 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_base.stl" />
+      </geometry>
+      <material name="PSM1_base_link_material">
+        <color rgba="0.89804 0.91765 0.92941 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 -0.4864 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_base.stl" />
+      </geometry>
+    </collision>
+  </link>
+  
+  <joint name="yaw" type="revolute">
+    <parent link="PSM1_base_link" />
+    <child link="PSM1_yaw_link" />
+    <axis xyz="0.0 0.0 1" />
+    <origin rpy="0.0 -1.5708 1.5708" xyz="0.0 0.0 0.0" />
+    <limit effort="1000" lower="-1.5707" upper="1.5707" velocity=".4" />
+  </joint>
+  
+  <link name="PSM1_yaw_link">
+    <visual>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.4864" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_yaw.stl" />
+      </geometry>
+      <material name="PSM1_yaw_link_material">
+        <color rgba="0.89804 0.91765 0.92941 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.4864" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_yaw.stl" />
+      </geometry>
+    </collision>
+    
+    <visual name="PSM1_yaw_lower_pin">
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.3795" />
+      <geometry>
+        <cylinder length="0.021" radius="0.0062" />
+      </geometry>
+      <material name="PSM1_yaw_lower_pin_material">
+        <color rgba="0.25 0.32 0.38 1.0" />
+      </material>
+    </visual>
+    
+    <visual name="PSM1_yaw_upper_pin">
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.66645" />
+      <geometry>
+        <cylinder length="0.0327" radius="0.0062" />
+      </geometry>
+      <material name="PSM1_yaw_upper_pin_material">
+        <color rgba="0.25 0.32 0.38 1.0" />
+      </material>
+    </visual>
+  </link>
+  
+  <joint name="pitch" type="revolute">
+    <parent link="PSM1_yaw_link" />
+    <child link="PSM1_pitch_link" />
+    <axis xyz="0.0 0.0 1" />
+    <origin rpy="-1.5708 -1.5708 0.0" xyz="0.0 0.0 0.0" />
+    <limit effort="1000" lower="-0.7854" upper="0.7854" velocity=".4" />
+  </joint>
+  <link name="PSM1_pitch_link" />
+  
+  <joint name="pitch_2" type="continuous">
+    <parent link="PSM1_yaw_link" />
+    <child link="PSM1_pitch_2_link" />
+    <axis xyz="0.0 0.0 1" />
+    <origin rpy="-1.5707963267948966 -0.29073 0.0" xyz="0.0 0.0 0.516" />
+    <mimic joint="pitch" multiplier="1" />
+  </joint>
+  <link name="PSM1_pitch_2_link">
+    <visual>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_pitch_2.stl" />
+      </geometry>
+      <material name="PSM1_pitch_2_link_material">
+        <color rgba="0.25098 0.25098 0.25098 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_pitch_2.stl" />
+      </geometry>
+    </collision>
+    
+    <visual name="PSM1_pitch_back_pin">
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <cylinder length="0.1445" radius="0.003175" />
+      </geometry>
+      <material name="PSM1_pitch_back_pin_material">
+        <color rgba="0.85 0.88 0.90 1.0" />
+      </material>
+    </visual>
+  </link>
+  
+  <joint name="pitch_3" type="continuous">
+    <parent link="PSM1_yaw_link" />
+    <child link="PSM1_pitch_3_link" />
+    <axis xyz="0.0 0.0 1" />
+    <origin rpy="-1.5707963267948966 -0.29073 0.0" xyz="0.0 0.0 0.420" />
+    <mimic joint="pitch" multiplier="1" />
+  </joint>
+  <link name="PSM1_pitch_3_link">
+    <visual>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_pitch_3.stl" />
+      </geometry>
+      <material name="PSM1_pitch_3_link_material">
+        <color rgba="0.25098 0.25098 0.25098 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_pitch_3.stl" />
+      </geometry>
+    </collision>
+    
+    <visual name="PSM1_pitch_front_pin">
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <cylinder length="0.1445" radius="0.003175" />
+      </geometry>
+      <material name="PSM1_pitch_front_pin_material">
+        <color rgba="0.85 0.88 0.90 1.0" />
+      </material>
+    </visual>
+  </link>
+  
+  <joint name="pitch_4" type="continuous">
+    <parent link="PSM1_pitch_2_link" />
+    <child link="PSM1_pitch_4_link" />
+    <axis xyz="0.0 0.0 1" />
+    <origin rpy="0.0 0.0 1.8615" xyz="0.15 0.0 0.0" />
+    <mimic joint="pitch" multiplier="-1" />
+  </joint>
+  <link name="PSM1_pitch_4_link">
+    <visual>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_pitch_4.stl" />
+      </geometry>
+      <material name="PSM1_pitch_4_link_material">
+        <color rgba="0.25098 0.25098 0.25098 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_pitch_4.stl" />
+      </geometry>
+    </collision>
+    
+    <visual name="PSM1_pitch_bottom_pin">
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <cylinder length="0.089" radius="0.003175" />
+      </geometry>
+      <material name="PSM1_pitch_bottom_pin_material">
+        <color rgba="0.85 0.88 0.90 1.0" />
+      </material>
+    </visual>
+    
+    <visual name="PSM1_pitch_front_bottom_pin">
+      <origin rpy="0.0 0.0 0.0" xyz="0.096 0.0 0.018" />
+      <geometry>
+        <cylinder length="0.081" radius="0.003175" />
+      </geometry>
+      <material name="PSM1_pitch_front_bottom_pin_material">
+        <color rgba="0.85 0.88 0.90 1.0" />
+      </material>
+    </visual>
+    
+    <visual name="PSM1_pitch_bottom_carrier_pin">
+      <origin rpy="0.0 0.0 0.0" xyz="0.516 0.0 0.0" />
+      <geometry>
+        <cylinder length="0.095" radius="0.003175" />
+      </geometry>
+      <material name="PSM1_pitch_bottom_carrier_pin_material">
+        <color rgba="0.85 0.88 0.90 1.0" />
+      </material>
+    </visual>
+  </link>
+  
+  <joint name="pitch_5" type="continuous">
+    <parent link="PSM1_pitch_2_link" />
+    <child link="PSM1_pitch_5_link" />
+    <axis xyz="0.0 0.0 1" />
+    <origin rpy="0.0 0.0 1.8615" xyz="0.18366 0.014121 0.0" />
+    <mimic joint="pitch" multiplier="-1" />
+  </joint>
+  <link name="PSM1_pitch_5_link">
+    <visual>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_pitch_5.stl" />
+      </geometry>
+      <material name="PSM1_pitch_5_link_material">
+        <color rgba="0.25098 0.25098 0.25098 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_pitch_5.stl" />
+      </geometry>
+    </collision>
+    
+    <visual name="PSM1_pitch_top_pin">
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <cylinder length="0.089" radius="0.003175" />
+      </geometry>
+      <material name="PSM1_pitch_top_pin_material">
+        <color rgba="0.85 0.88 0.90 1.0" />
+      </material>
+    </visual>
+    
+    <visual name="PSM1_pitch_top_carrier_pin">
+      <origin rpy="0.0 0.0 0.0" xyz="0.516 0.0 0.0" />
+      <geometry>
+        <cylinder length="0.095" radius="0.003175" />
+      </geometry>
+      <material name="PSM1_pitch_top_carrier_pin_material">
+        <color rgba="0.85 0.88 0.90 1.0" />
+      </material>
+    </visual>
+  </link>
+  
+  <joint name="pitch_6" type="continuous">
+    <parent link="PSM1_pitch_4_link" />
+    <child link="PSM1_insertion_link" />
+    <axis xyz="0.0 0.0 1" />
+    <origin rpy="0.0 0.0 0.0" xyz="0.516 0.0 0.0" />
+    <mimic joint="pitch" multiplier="1" />
+  </joint>
+  <link name="PSM1_insertion_link">
+    <visual>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_insertion.stl" />
+      </geometry>
+      <material name="PSM1_insertion_link_material">
+        <color rgba="0.64706 0.61961 0.58824 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_insertion.stl" />
+      </geometry>
+    </collision>
+  </link>
+  
+  <joint name="insertion" type="prismatic">
+    <parent link="PSM1_pitch_link" />
+    <child link="PSM1_adaptor_link" />
+    <axis xyz="0.0 0.0 1" />
+    <origin rpy="1.5707963267948966 0.0 0.0" xyz="0.0 0.4318 0.0" />
+    <limit effort="1000" lower="0" upper="0.240" velocity=".4" />
+  </joint>
+  
+  <link name="PSM1_adaptor_link">
+    <visual>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_adapter.stl" />
+      </geometry>
+      <material name="PSM1_adaptor_link_material">
+        <color rgba="1 0.55686 0.058824 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+      <geometry>
+        <mesh filename="meshes/arms/Classic/PSM/PSM_adapter.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="PSM1_housing_fixed" type="fixed">
+    <parent link="PSM1_adaptor_link" />
+    <child link="PSM1_housing_link" />
+    <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0" />
+  </joint>
+  <link name="PSM1_housing_link">
+    <visual>
+      <origin rpy="0.0 0.0 1.5707963267948966" xyz="0.0 0.0 0.041" />
+      <geometry>
+        <mesh filename="meshes/instruments/housing/Classic/housing_Classic_body.dae" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin rpy="0.0 0.0 1.5707963267948966" xyz="0.0 0.0 0.041" />
+      <geometry>
+        <mesh filename="meshes/instruments/housing/Classic/housing_Classic_body.dae" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="roll" type="revolute">
+    <parent link="PSM1_adaptor_link" />
+    <child link="PSM1_roll_link" />
+    <origin rpy="0 0 0" xyz="0 0 0.4024" />
+    <axis xyz="0 0 1" />
+    <limit effort="1000" lower="-4.53786" upper="4.53786" velocity=".4" />
+  </joint>
+  <link name="PSM1_roll_link">
+    
+    <visual>
+      <origin xyz="0 0 -0.182050000" />
+      <geometry>
+        <cylinder length="0.358700000" radius="0.0025" />
+      </geometry>
+      <material name="shaft_5mm">
+        <color rgba="0.2 0.2 0.2 1" />
+      </material>
+    </visual>
+    <visual>
+      
+      <origin rpy="0 0 1.5707963267948966" />
+      <geometry>
+        <mesh filename="meshes/instruments/wrist/0034/roll.stl" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.180700000" />
+      <geometry>
+        <cylinder length="0.361400000" radius="0.0025" />
+      </geometry>
+    </collision>
+  </link>
+  
+  <joint name="wrist_pitch" type="revolute">
+    <parent link="PSM1_roll_link" />
+    <child link="PSM1_wrist_pitch_input_link" />
+    <axis xyz="0 0 1" />
+    <limit effort="1000" lower="-0.7853982" upper="0.7853982" velocity=".4" />
+  </joint>
+  <link name="PSM1_wrist_pitch_input_link" />
+  <joint name="wrist_yaw" type="revolute">
+    <parent link="PSM1_roll_link" />
+    <child link="PSM1_wrist_yaw_input_link" />
+    <axis xyz="0 0 1" />
+    <limit effort="1000" lower="-0.7853982" upper="0.7853982" velocity=".4" />
+  </joint>
+  <link name="PSM1_wrist_yaw_input_link" />
+  <joint name="wrist_pitch1" type="revolute">
+    <parent link="PSM1_roll_link" />
+    <child link="PSM1_wrist_pitch1_link" />
+    <origin rpy="-1.5707963267948966 -1.5707963267948966 0" xyz="0 0 0" />
+    <axis xyz="0 0 1" />
+    <limit effort="1000" lower="-0.3926991" upper="0.3926991" velocity=".4" />
+    <mimic joint="wrist_pitch" multiplier="0.5" />
+  </joint>
+  <link name="PSM1_wrist_pitch1_link">
+    <visual>
+      <origin rpy="-1.5707963267948966 0 0" />
+      <geometry>
+        <mesh filename="meshes/instruments/wrist/0034/pitch1.stl" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <visual name="pivot_positive">
+      <origin xyz="0 0 0.002" />
+      <geometry>
+        <cylinder length="0.001" radius="0.0005" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <visual name="pivot_negative">
+      <origin xyz="0 0 -0.002" />
+      <geometry>
+        <cylinder length="0.001" radius="0.0005" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="-1.5707963267948966 0 0" />
+      <geometry>
+        <mesh filename="meshes/instruments/wrist/0034/pitch1.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="wrist_yaw1" type="revolute">
+    <parent link="PSM1_wrist_pitch1_link" />
+    <child link="PSM1_wrist_yaw1_link" />
+    <origin rpy="-1.5707963267948966 0 0" xyz="0.0034 0 0" />
+    <axis xyz="0 0 1" />
+    <limit effort="1000" lower="-0.3926991" upper="0.3926991" velocity=".4" />
+    <mimic joint="wrist_yaw" multiplier="0.5" />
+  </joint>
+  <link name="PSM1_wrist_yaw1_link">
+    <visual>
+      <origin rpy="-1.5707963267948966 0 0" />
+      <geometry>
+        <mesh filename="meshes/instruments/wrist/0034/yaw1.stl" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <visual name="pivot_positive">
+      <origin xyz="0 0 0.002" />
+      <geometry>
+        <cylinder length="0.001" radius="0.0005" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <visual name="pivot_negative">
+      <origin xyz="0 0 -0.002" />
+      <geometry>
+        <cylinder length="0.001" radius="0.0005" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="-1.5707963267948966 0 0" />
+      <geometry>
+        <mesh filename="meshes/instruments/wrist/0034/yaw1.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="wrist_yaw2" type="revolute">
+    <parent link="PSM1_wrist_yaw1_link" />
+    <child link="PSM1_wrist_yaw2_link" />
+    <origin rpy="0 0 0" xyz="0.0034 0 0" />
+    <axis xyz="0 0 1" />
+    <limit effort="1000" lower="-0.3926991" upper="0.3926991" velocity=".4" />
+    <mimic joint="wrist_yaw" multiplier="0.5" />
+  </joint>
+  <link name="PSM1_wrist_yaw2_link">
+    <visual>
+      <origin rpy="-1.5707963267948966 0 0" />
+      <geometry>
+        <mesh filename="meshes/instruments/wrist/0034/yaw2.stl" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <visual name="pivot_positive">
+      <origin xyz="0 0 0.002" />
+      <geometry>
+        <cylinder length="0.001" radius="0.0005" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <visual name="pivot_negative">
+      <origin xyz="0 0 -0.002" />
+      <geometry>
+        <cylinder length="0.001" radius="0.0005" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="-1.5707963267948966 0 0" />
+      <geometry>
+        <mesh filename="meshes/instruments/wrist/0034/yaw2.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="wrist_pitch2" type="revolute">
+    <parent link="PSM1_wrist_yaw2_link" />
+    <child link="PSM1_wrist_pitch2_link" />
+    <origin rpy="1.5707963267948966 -1.5707963267948966 0" xyz="0.0034 0 0" />
+    <axis xyz="0 0 1" />
+    <limit effort="1000" lower="-0.3926991" upper="0.3926991" velocity=".4" />
+    <mimic joint="wrist_pitch" multiplier="0.5" />
+  </joint>
+  <link name="PSM1_wrist_pitch2_link">
+    <visual>
+      <origin rpy="0 1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="meshes/instruments/wrist/0034/pitch2.stl" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <visual name="pivot_positive">
+      <origin xyz="0 0 0.002" />
+      <geometry>
+        <cylinder length="0.001" radius="0.0005" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <visual name="pivot_negative">
+      <origin xyz="0 0 -0.002" />
+      <geometry>
+        <cylinder length="0.001" radius="0.0005" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="meshes/instruments/wrist/0034/pitch2.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="jaw_mount" type="fixed">
+    <parent link="PSM1_wrist_pitch2_link" />
+    <child link="PSM1_jaw_mount_link" />
+    <origin rpy="0 -0.7853981633974483 0" xyz="0 -0.0077 0" />
+  </joint>
+  <link name="PSM1_jaw_mount_link" />
+  <joint name="jaw" type="revolute">
+    <parent link="PSM1_jaw_mount_link" />
+    <child link="PSM1_jaw_link" />
+    <axis xyz="0 0 1" />
+    <limit effort="1000" lower="-0.349066" upper="0.872665" velocity=".4" />
+  </joint>
+  <link name="PSM1_jaw_link" />
+  <joint name="jaw_1" type="revolute">
+    <parent link="PSM1_jaw_mount_link" />
+    <child link="PSM1_jaw_1_link" />
+    <origin rpy="0 0 0" />
+    <axis xyz="0 0 1" />
+    <limit effort="1000" lower="-0.174533" upper="0.4363325" velocity=".4" />
+    <mimic joint="jaw" multiplier="0.5" />
+  </joint>
+  <link name="PSM1_jaw_1_link">
+    <visual>
+      <origin rpy="0 0 -1.5707963267948966" />
+      <geometry>
+        <mesh filename="meshes/instruments/tip/141/tip_141.stl" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 -1.5707963267948966" />
+      <geometry>
+        <mesh filename="meshes/instruments/tip/141/tip_141.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="jaw_2" type="revolute">
+    <parent link="PSM1_jaw_mount_link" />
+    <child link="PSM1_jaw_2_link" />
+    <origin rpy="0 3.141592653589793 0" />
+    <axis xyz="0 0 1" />
+    <limit effort="1000" lower="-0.174533" upper="0.4363325" velocity=".4" />
+    <mimic joint="jaw" multiplier="0.5" />
+  </joint>
+  <link name="PSM1_jaw_2_link">
+    <visual>
+      <origin rpy="0 0 -1.5707963267948966" />
+      <geometry>
+        <mesh filename="meshes/instruments/tip/141/tip_141.stl" />
+      </geometry>
+      <material name="instrument_5mm_metal">
+        <color rgba="0.6 0.6 0.6 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 -1.5707963267948966" />
+      <geometry>
+        <mesh filename="meshes/instruments/tip/141/tip_141.stl" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="tool_tip" type="fixed">
+    <parent link="PSM1_jaw_mount_link" />
+    <child link="PSM1_tool_tip_link" />
+    <origin rpy="1.5707963267948966 3.141592653589793 0" xyz="0.005 0 0" />
+  </joint>
+  <link name="PSM1_tool_tip_link" />
+</robot>
