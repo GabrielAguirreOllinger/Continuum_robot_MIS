@@ -1,0 +1,5 @@
+__pycache__/
+.venv/
+.vs/
+.pytest_cache/
+MUJOCO_LOG.TXT
