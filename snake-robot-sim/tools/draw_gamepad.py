@@ -96,9 +96,9 @@ def draw(percent):
     label([(m+120, 342), (R-16, 362), (R, 362)], "straighten body, tip stays", "R2", 1)
     label([(m+134, 309), (R-16, 316), (R, 316)], "roll tip right", "R1", 1)
     label([(m+58, 280), (m+82, 293), (m+150, 293), (R-22, 270), (R, 270)],
-          "pause or resume", "OPTIONS", 1)
+          "show or hide this window", "OPTIONS", 1)
     label([(fx+10, fy+d+4), (R-30, 224+2), (R, 226)], "faster", "Triangle", 1)
-    label([(fx+d+10, fy-4), (R-38, 182), (R, 182)], "show or hide this diagram", "Circle", 1)
+    label([(fx+d+10, fy-4), (R-38, 182), (R, 182)], "pause or resume", "Circle", 1)
     label([(fx+9, fy-d-7), (R-46, 138), (R, 138)], "robot holds still", "Cross, hold", 1)
     label([(fx-d-4, fy-11), (fx-d+2, 178), (R-70, 94), (R, 94)], "slower", "Square", 1)
     label([(m+58, 182), (m+108, 120), (m+140, 40), (R, 40)], "point the tip", "Right stick", 1)

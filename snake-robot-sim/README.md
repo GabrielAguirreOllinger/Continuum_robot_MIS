@@ -27,9 +27,9 @@ Button names are those of a DualShock 4 style gamepad, such as the GAMINJA P48.
 | **Let the body straighten while the tip stays** | R2 |
 | Motion scale down, up | Square, Triangle |
 | Clutch: robot holds still | Cross, held |
-| Pause or resume control | OPTIONS |
+| Pause or resume control | Circle |
 | Return to start pose | SHARE |
-| Show or hide the diagram of the controls | Circle |
+| Show or hide the diagram of the controls | OPTIONS |
 
 The diagram is hidden at the start. After changing a control, redraw it with
 `tools/draw_gamepad.py`.

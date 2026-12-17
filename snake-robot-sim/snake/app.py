@@ -45,10 +45,10 @@ class App:
         self.teleop = Teleop()
         self.pad = Gamepad()
         self.cursor = None
-        self.active = True         # False while paused with OPTIONS
+        self.active = True         # False while paused with Circle
         self.title = TITLE
         self.clutch = False
-        self.help = False          # Circle shows the diagram of the controls
+        self.help = False          # OPTIONS shows the diagram of the controls
         self.diagram = self._load_diagram()
         self.opt = mujoco.MjvOption()
         self.cam = mujoco.MjvCamera()
@@ -101,16 +101,16 @@ class App:
         if not pad:
             return
         new = pad[2]
-        if new[glfw.GAMEPAD_BUTTON_START]:
-            self.active = not self.active
+        if new[glfw.GAMEPAD_BUTTON_START]:          # OPTIONS
+            self.help = not self.help
         if new[glfw.GAMEPAD_BUTTON_X]:
             self.pad.change_scale(-1)
         if new[glfw.GAMEPAD_BUTTON_Y]:
             self.pad.change_scale(1)
         if new[glfw.GAMEPAD_BUTTON_BACK]:
             self.home()
-        if new[glfw.GAMEPAD_BUTTON_B]:
-            self.help = not self.help
+        if new[glfw.GAMEPAD_BUTTON_B]:              # Circle
+            self.active = not self.active
 
     # --- one control period, then physics
     def tick(self, pad):
@@ -138,9 +138,9 @@ class App:
         """Gamepad name and state, in the window's title bar."""
         status = self.pad.name or self.pad.problem
         if self.pad.name and not self.active:
-            status += " - PAUSED, press OPTIONS"
+            status += " - PAUSED, press Circle"
         elif self.pad.name and not self.help:
-            status += " - press Circle for the controls"
+            status += " - press OPTIONS for the controls"
         title = f"{TITLE} - {status}"
         if title != self.title:
             glfw.set_window_title(self.win, title)
