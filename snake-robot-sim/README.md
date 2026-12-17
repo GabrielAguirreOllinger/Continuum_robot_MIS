@@ -7,10 +7,10 @@ validation.
 
 ## Start (Windows)
 
-Double-click `run.bat`. If `davinci-5mm-sim` is already set up, nothing else is needed.
+Double-click `run_snake.bat`. If `davinci-5mm-sim` is already set up, nothing else is needed.
 Otherwise run `setup.bat` once first (64-bit Python 3.11 or newer).
 
-`run.bat --no-compensation` turns off the correction for line stretch, to see its effect.
+`run_snake.bat --no-compensation` turns off the correction for line stretch, to see its effect.
 
 ## Controls
 
@@ -31,8 +31,10 @@ Button names are those of a DualShock 4 style gamepad, such as the GAMINJA P48.
 | Return to start pose | SHARE |
 | Show or hide the diagram of the controls | OPTIONS |
 
-The diagram is hidden at the start. After changing a control, redraw it with
-`tools/draw_gamepad.py`.
+The diagram is hidden at the start. For now it leaves out the labels of these buttons, which still
+work as in the table above: **L2, R2, OPTIONS, Triangle, Cross and Square**. To restore a label,
+remove its name from `HIDDEN` in `tools/draw_gamepad.py` and run that script.
+Run it as well after changing a control.
 
 Mouse: left drag rotates the view, right or middle drag pans, the wheel zooms, double-click resets.
 Motion follows the current view. The arrows at the tip are its x (red), y (green) and z (blue) axes.

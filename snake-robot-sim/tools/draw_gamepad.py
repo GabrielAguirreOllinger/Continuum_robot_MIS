@@ -15,6 +15,9 @@ from matplotlib.path import Path as Curve  # noqa: E402
 OUT = Path(__file__).resolve().parents[1] / "snake" / "assets" / "gamepad.npz"
 W, H = 960, 400                       # size at 100 % display scaling
 SCALES = (100, 150, 200)              # percent
+# Labels left out of the diagram for now, at the user's request (17 December 2026).
+# The buttons still work. To restore a label, remove its name here and run this script
+HIDDEN = {"L2, hold", "R2", "OPTIONS", "Triangle", "Cross, hold", "Square"}
 LINE, BODY, PART, TEXT, SOFT = "#4a4f57", "#eef0f3", "#ffffff", "#15181c", "#666c75"
 
 
@@ -32,6 +35,8 @@ def draw(percent):
 
     def label(points, text, key, side):
         """Leader line from a control to its label. side -1 is left, 1 is right."""
+        if key in HIDDEN:
+            return
         ax.plot(*zip(*points), color="#9aa1ab", lw=1, zorder=5, solid_capstyle="round")
         ax.add_patch(Circle(points[0], 2.4, fc="#1F3864", ec="none", zorder=6))
         x, y = points[-1]

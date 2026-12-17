@@ -17,7 +17,7 @@ echo.
 echo Running the checks...
 ".venv\Scripts\python.exe" -m pytest -q || goto :fail
 echo.
-echo Setup finished. Double-click run.bat to start.
+echo Setup finished. Double-click run_snake.bat to start.
 pause
 exit /b 0
 :fail
