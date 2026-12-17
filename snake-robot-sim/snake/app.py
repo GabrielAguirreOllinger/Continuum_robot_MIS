@@ -3,6 +3,7 @@
 The gamepad moves the robot tip; the mouse moves the view."""
 import argparse
 import time
+from pathlib import Path
 
 import glfw
 import mujoco
@@ -15,13 +16,8 @@ from .model import Robot
 CONTROL_DT = 0.005
 # lookat, distance, azimuth, elevation
 VIEW = ((.03, 0, -.13), .40, 90, -15)
-# Button names as printed on a DualShock 4 style gamepad, such as the GAMINJA P48
-HELP_KEYS = ("GAMEPAD\nLeft stick\nD-pad up, down\nRight stick\nL1, R1\nL2 (hold)\n"
-             "D-pad left, right\nR2\nSquare, Triangle\nCross (hold)\nOPTIONS\n"
-             "SHARE\nCircle")
-HELP_TEXT = (" \nmove tip in the view\nmove tip in and out\npoint the tip\nroll the tip\nfine motion\n"
-             "push body sideways, tip stays\nlet body straighten, tip stays\nmotion scale down, up\nclutch: robot holds still\n"
-             "pause or resume control\nreturn to start position\nshow or hide this list")
+# Diagram of the controls, one image per display scaling. Drawn by tools/draw_gamepad.py
+DIAGRAM = Path(__file__).resolve().parent / "assets" / "gamepad.npz"
 TITLE = "Snake robot simulator"
 
 
@@ -52,22 +48,18 @@ class App:
         self.active = True         # False while paused with OPTIONS
         self.title = TITLE
         self.clutch = False
-        self.help = True
+        self.help = False          # Circle shows the diagram of the controls
+        self.diagram = self._load_diagram()
         self.opt = mujoco.MjvOption()
         self.cam = mujoco.MjvCamera()
         self._aim(self.cam, VIEW)
         self.scene = mujoco.MjvScene(self.model, maxgeom=2000)
-        self.ctx = mujoco.MjrContext(self.model, self._font_scale())
+        self.ctx = mujoco.MjrContext(self.model, mujoco.mjtFontScale.mjFONTSCALE_100)
         self.home()
         glfw.set_cursor_pos_callback(self.win, self.on_cursor)
         glfw.set_scroll_callback(self.win, self.on_scroll)
         glfw.set_mouse_button_callback(self.win, self.on_button)
         self.last_click = -1.0
-
-    def _font_scale(self):
-        """Match the Windows display scaling (100, 150, 200 %...)."""
-        s = int(np.clip(round(glfw.get_window_content_scale(self.win)[0] * 2) * 50, 100, 300))
-        return mujoco.mjtFontScale(s)
 
     # --- events
     @staticmethod
@@ -140,36 +132,36 @@ class App:
         full = mujoco.MjrRect(0, 0, w, h)
         self._render(full, self.cam)
         if self.help:
-            self._table(HELP_KEYS, HELP_TEXT)
+            self._draw_diagram(w, h)
 
     def show_status(self):
         """Gamepad name and state, in the window's title bar."""
         status = self.pad.name or self.pad.problem
         if self.pad.name and not self.active:
             status += " - PAUSED, press OPTIONS"
+        elif self.pad.name and not self.help:
+            status += " - press Circle for the controls"
         title = f"{TITLE} - {status}"
         if title != self.title:
             glfw.set_window_title(self.win, title)
             self.title = title
 
-    def _table(self, left, right):
-        """Two columns of dark text on a light panel, at the bottom left."""
-        cols = [left.split("\n"), right.split("\n")]
-        line, gap = round(self.ctx.charHeight * 1.15), 10
+    def _load_diagram(self):
+        """The images, largest first, up to the display scaling (100, 150, 200 %)."""
+        scale = max(100, round(glfw.get_window_content_scale(self.win)[0] * 100))
+        with np.load(DIAGRAM) as f:
+            sizes = sorted((int(k[1:]) for k in f.files), reverse=True)
+            return [np.ascontiguousarray(f[f"s{p}"][::-1]) for p in sizes if p <= scale]
 
-        def width(t):
-            return sum(int(self.ctx.charWidth[ord(c) if ord(c) < 127 else 63]) for c in t)
-        wide = [max(map(width, c)) for c in cols]
-        w, h = sum(wide) + 3 * gap, line * len(cols[0]) + gap
-        y0 = 12
-        mujoco.mjr_rectangle(mujoco.MjrRect(11, y0 - 1, w + 2, h + 2), .6, .6, .6, 1)
-        mujoco.mjr_rectangle(mujoco.MjrRect(12, y0, w, h), .97, .97, .97, 1)
-        for x, col, shade in ((gap, cols[0], .35), (2 * gap + wide[0], cols[1], .05)):
-            for i, text in enumerate(col):
-                y = h - gap / 2 - line * (i + .8)
-                # position is a fraction of the rectangle drawn last, the panel
-                mujoco.mjr_text(mujoco.mjtFont.mjFONT_NORMAL, text, self.ctx,
-                                x / w, y / h, shade, shade, shade)
+    def _draw_diagram(self, w, h):
+        """Bottom centre, in the largest size that fits the window."""
+        image = next((i for i in self.diagram if i.shape[1] <= w and i.shape[0] <= h),
+                     self.diagram[-1])
+        ih, iw = image.shape[:2]
+        rect = mujoco.MjrRect(max(0, (w - iw) // 2), min(12, max(0, h - ih)), iw, ih)
+        # This also turns off depth testing, which would hide the image behind the scene
+        mujoco.mjr_rectangle(rect, 1, 1, 1, 1)
+        mujoco.mjr_drawPixels(image.ravel(), None, rect, self.ctx)
 
     def _render(self, rect, cam):
         mujoco.mjv_updateScene(self.model, self.data, self.opt, None, cam,

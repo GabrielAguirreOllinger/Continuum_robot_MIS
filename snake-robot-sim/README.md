@@ -29,7 +29,10 @@ Button names are those of a DualShock 4 style gamepad, such as the GAMINJA P48.
 | Clutch: robot holds still | Cross, held |
 | Pause or resume control | OPTIONS |
 | Return to start pose | SHARE |
-| Show or hide the instructions | Circle |
+| Show or hide the diagram of the controls | Circle |
+
+The diagram is hidden at the start. After changing a control, redraw it with
+`tools/draw_gamepad.py`.
 
 Mouse: left drag rotates the view, right or middle drag pans, the wheel zooms, double-click resets.
 Motion follows the current view. The arrows at the tip are its x (red), y (green) and z (blue) axes.
@@ -82,4 +85,4 @@ stiffness here. A real robot would not be known that well, so expect larger erro
 
 All of these are assumptions: dimensions, bending and line stiffness, limits and speeds
 (`kinematics.py`, `control.py`), and masses, damping and drive lag (`model.py`). Gravity, friction,
-backlash and contact are not modelled, so the robot passes through the pegs and the floor.
+backlash and contact are not modelled, so the robot passes through the post and the floor.

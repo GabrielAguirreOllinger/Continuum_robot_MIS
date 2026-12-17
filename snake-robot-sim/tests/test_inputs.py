@@ -2,6 +2,7 @@ import glfw
 import numpy as np
 import pytest
 
+from snake.app import DIAGRAM
 from snake.inputs import FINE, PAD_MOVE, Gamepad
 
 REST = [0, 0, 0, 0, -1, -1]      # sticks centred, triggers released
@@ -31,3 +32,10 @@ def test_sticks_and_buttons():
 def test_left_trigger_gives_fine_motion():
     g, c = command([1, 0, 0, 0, 1, -1])
     assert c.move[0] == pytest.approx(PAD_MOVE * g.scale * FINE)
+
+
+def test_diagram_of_the_controls_is_complete():
+    with np.load(DIAGRAM) as f:
+        for p in (100, 150, 200):
+            assert f[f"s{p}"].shape == (4 * p, 9.6 * p, 3)
+            assert f[f"s{p}"].dtype == np.uint8
