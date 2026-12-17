@@ -18,10 +18,13 @@ SCALES = (100, 150, 200)              # percent
 # Labels left out of the diagram for now, at the user's request (17 December 2026).
 # The buttons still work. To restore a label, remove its name here and run this script
 HIDDEN = {"L2, hold", "R2", "OPTIONS", "Triangle", "Cross, hold", "Square"}
+# Text that differs in the contact experiment
+CONTACT_TEXT = {"Left stick": "move tip; press for less delay",
+                "Right stick": "point the tip; press for more delay"}
 LINE, BODY, PART, TEXT, SOFT = "#4a4f57", "#eef0f3", "#ffffff", "#15181c", "#666c75"
 
 
-def draw(percent):
+def draw(percent, contact=False):
     fig = plt.figure(figsize=(W / 100, H / 100), dpi=percent)
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set(xlim=(0, W), ylim=(0, H))
@@ -37,6 +40,8 @@ def draw(percent):
         """Leader line from a control to its label. side -1 is left, 1 is right."""
         if key in HIDDEN:
             return
+        if contact:
+            text = CONTACT_TEXT.get(key, text)
         ax.plot(*zip(*points), color="#9aa1ab", lw=1, zorder=5, solid_capstyle="round")
         ax.add_patch(Circle(points[0], 2.4, fc="#1F3864", ec="none", zorder=6))
         x, y = points[-1]
@@ -115,7 +120,7 @@ def draw(percent):
 
 
 if __name__ == "__main__":
-    images = {f"s{p}": draw(p) for p in SCALES}
+    images = {f"{kind}{p}": draw(p, kind == "c") for p in SCALES for kind in "sc"}
     OUT.parent.mkdir(exist_ok=True)
     np.savez_compressed(OUT, **images)
     print("wrote", OUT, OUT.stat().st_size // 1024, "KB")

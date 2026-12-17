@@ -29,6 +29,8 @@ RELAX_RATE = 1.0         # 1/s, how fast the body straightens when it is free to
 BODY_SEGMENT = K.N // 2  # the body is pushed at the end of this segment
 BODY_SPEED = 0.03        # m/s
 
+# Start beside the post, for the contact experiment
+CONTACT_START = np.r_[0, .063, np.ravel([[0, b] for b in (.144, .086, .029, -.029, -.086, -.144)])]
 # A curved start pose. The body then relaxes to the straightest shape with this tip pose
 _START = np.r_[0, .03, np.ravel([[0, .5], [0, .5], [0, .1], [0, -.3], [0, -.3], [0, -.2]])]
 
@@ -110,8 +112,8 @@ class Teleop:
     LEASH = (.005, np.radians(10))        # how far the target may lead the command
     LEASH_LIMIT = (.0005, np.radians(1))  # same, when a limit keeps the tip from following
 
-    def __init__(self):
-        psi = _START.copy()
+    def __init__(self, start=_START):
+        psi = start.copy()
         T = K.fk(psi)
         for _ in range(2000):             # straightest body for the start pose
             psi, _ = solve_step(psi, T, .02, self._relax(psi, .02))

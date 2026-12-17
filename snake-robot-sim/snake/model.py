@@ -11,17 +11,18 @@ from .control import HI, K_BEND, K_LINE, LO, line_positions
 TIMESTEP = 0.001
 # ASSUMED. Joint inertia and damping also keep the simulation stable
 DISK_MASS, JOINT_INERTIA, JOINT_DAMPING = 5e-4, 1e-5, 2e-3
+POST_FRICTION = [1, .005, .0001]   # sliding, torsional, rolling. ASSUMED
 DRIVE_LAG = 0.01         # s, the low-level drive loop follows its reference with this lag
 BASE_INERTIA, BASE_BANDWIDTH = dict(rotation=1e-3, insertion=.2), 100.0
 COLORS = ([.20, .33, .55, 1], [.72, .76, .82, 1])
 G = mujoco.mjtGeom
 
 
-def build():
-    """Return (model, data)."""
+def build(contact=False):
+    """Return (model, data). contact=True lets the robot touch the post."""
     spec = mujoco.MjSpec()
     spec.compiler.degree = False
-    _scene(spec)
+    _scene(spec, contact)
     h = K.L / DISKS
     base = spec.worldbody.add_body(name="base", quat=[0, 1, 0, 0])     # z axis down
     for name, kind, i in (("insertion", "mjJNT_SLIDE", 1), ("rotation", "mjJNT_HINGE", 0)):
@@ -47,6 +48,9 @@ def build():
         body.add_geom(type=G.mjGEOM_CYLINDER, fromto=[0, 0, h*.12, 0, 0, h*.88],
                       size=[K.DIAMETER/2, 0, 0], rgba=COLORS[seg % 2], mass=DISK_MASS)
         body.add_geom(type=G.mjGEOM_SPHERE, size=[.0026, 0, 0], rgba=[.45, .47, .5, 1], mass=1e-6)
+        if contact:      # invisible, smooth shape for contact
+            body.add_geom(type=G.mjGEOM_CAPSULE, fromto=[0, 0, 0, 0, 0, h], mass=0, group=4,
+                          size=[K.DIAMETER/2, 0, 0], contype=1, conaffinity=0)
         for j in range(seg, K.N):
             for k, a in enumerate(K.LINE_ANGLE[j]):
                 body.add_site(name=f"s{j}_{k}_{n+1}", pos=_hole(a, h/2))
@@ -69,9 +73,15 @@ def build():
     spec.option.timestep = TIMESTEP
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     spec.option.gravity = [0, 0, 0]
-    spec.option.disableflags |= mujoco.mjtDisableBit.mjDSBL_CONTACT
+    if contact:          # accurate friction, or the robot slowly creeps off the post
+        spec.option.cone, spec.option.impratio = mujoco.mjtCone.mjCONE_ELLIPTIC, 20
+    else:
+        spec.option.disableflags |= mujoco.mjtDisableBit.mjDSBL_CONTACT
     for site in spec.sites:
         site.group = 4                                # hidden
+    for g in spec.geoms:
+        if g.group != 4:                              # drawn shapes never collide
+            g.contype = g.conaffinity = 0
     m = spec.compile()
     return m, mujoco.MjData(m)
 
@@ -80,8 +90,8 @@ def _hole(angle, z):
     return [K.R_LINE * np.cos(angle), K.R_LINE * np.sin(angle), z]
 
 
-def _scene(spec):
-    """Visual aids only. Nothing here can be touched."""
+def _scene(spec, contact):
+    """Floor, post, trocar and light. Only the post can be touched, if contact is on."""
     w = spec.worldbody
     tex = spec.add_texture(name="grid", type=mujoco.mjtTexture.mjTEXTURE_2D,
                            builtin=mujoco.mjtBuiltin.mjBUILTIN_CHECKER, width=256, height=256,
@@ -91,6 +101,10 @@ def _scene(spec):
     w.add_geom(type=G.mjGEOM_PLANE, size=[.2, .2, .01], pos=[0, 0, -.26], material="grid")
     w.add_geom(name="post", type=G.mjGEOM_CYLINDER, size=[.004, .0225, 0], pos=[0, 0, -.2375],
                rgba=[.95, .75, .2, 1])             # 45 mm tall, at the centre of the floor
+    if contact:
+        w.add_geom(name="post contact", type=G.mjGEOM_CAPSULE, size=[.004, .0185, 0],
+                   pos=[0, 0, -.2375], group=4, contype=0, conaffinity=1,
+                   friction=POST_FRICTION, solref=[.004, 1])
     w.add_geom(type=G.mjGEOM_CYLINDER, size=[.006, .03, 0], pos=[0, 0, .025],
                rgba=[.7, .75, .8, .35])              # trocar
     w.add_light(pos=[.12, -.12, .12], dir=[-.4, .4, -1], cutoff=70, exponent=2,
@@ -110,9 +124,9 @@ class Robot:
     """The simulated robot with the interface that a real one would have:
     base and drive position commands in, tip pose out."""
 
-    def __init__(self, compensate=True):
+    def __init__(self, compensate=True, contact=False):
         self.compensate = compensate
-        self.model, self.data = build()
+        self.model, self.data = build(contact)
         self.rest = self.model.tendon_length0.copy()
         self.disk_joints = np.array([[self.model.joint(f"{a}{n}").qposadr[0] for a in "xy"]
                                      for n in range(K.N * DISKS)])
@@ -133,6 +147,19 @@ class Robot:
 
     def step(self, dt):
         mujoco.mj_step(self.model, self.data, round(dt / TIMESTEP))
+
+    def drives(self):
+        """Drive positions relative to the straight robot, and line forces."""
+        return self.data.act - self.rest, self.data.actuator_force[2:].copy()
+
+    def contact_force(self):
+        """Force of the post on the robot (N), summed over all contacts, in base axes."""
+        total, f = np.zeros(3), np.zeros(6)
+        for i, c in enumerate(self.data.contact):
+            mujoco.mj_contactForce(self.model, self.data, i, f)
+            sign = 1 if self.model.geom(c.geom2).bodyid[0] else -1     # normal: geom1 to geom2
+            total += sign * c.frame.reshape(3, 3).T @ f[:3]
+        return total
 
     def tip(self):
         T = np.eye(4)

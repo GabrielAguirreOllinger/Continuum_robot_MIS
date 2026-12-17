@@ -39,12 +39,13 @@ def test_left_trigger_gives_fine_motion():
 def test_diagram_of_the_controls_is_complete():
     with np.load(DIAGRAM) as f:
         for p in (100, 150, 200):
-            assert f[f"s{p}"].shape == (4 * p, 9.6 * p, 3)
-            assert f[f"s{p}"].dtype == np.uint8
+            for kind in "sc":
+                assert f[f"{kind}{p}"].shape == (4 * p, 9.6 * p, 3)
+                assert f[f"{kind}{p}"].dtype == np.uint8
 
 
 def test_options_toggles_the_controls_and_circle_pauses():
-    app = SimpleNamespace(help=False, active=True)
+    app = SimpleNamespace(help=False, active=True, contact=False)
 
     def press(button):
         new = [b == button for b in range(15)]

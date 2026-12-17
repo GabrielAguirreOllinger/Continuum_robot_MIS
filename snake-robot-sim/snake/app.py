@@ -1,21 +1,26 @@
-"""Live viewer. Run: python -m snake
+"""Live viewer. Run: python -m snake [--contact]
 
 The gamepad moves the robot tip; the mouse moves the view."""
 import argparse
 import time
+from collections import deque
 from pathlib import Path
 
 import glfw
 import mujoco
 import numpy as np
 
-from .control import Teleop
+from .compliance import COMPLIANCE, MAX_DELAY, RemoteControl
+from .control import CONTACT_START, Teleop
 from .inputs import Gamepad
 from .model import Robot
 
 CONTROL_DT = 0.005
 # lookat, distance, azimuth, elevation
 VIEW = ((.03, 0, -.13), .40, 90, -15)
+CONTACT_VIEW = ((.005, 0, -.205), .20, 90, -12)
+DELAY_STEP = 0.02          # s
+TRACE_TIME, TRACE_POINTS = 5.0, 250      # force trace: seconds shown, points
 # Diagram of the controls, one image per display scaling. Drawn by tools/draw_gamepad.py
 DIAGRAM = Path(__file__).resolve().parent / "assets" / "gamepad.npz"
 TITLE = "Snake robot simulator"
@@ -30,10 +35,13 @@ def camera_axes(cam):
 
 
 class App:
-    def __init__(self, compensate=True):
+    def __init__(self, compensate=True, contact=False, gain=COMPLIANCE, delay=0.0):
         if not glfw.init():
             raise SystemExit("Could not start the graphics window system (GLFW).")
-        self.robot = Robot(compensate)
+        self.contact = contact
+        self.view = CONTACT_VIEW if contact else VIEW
+        self.robot = Robot(compensate, contact)
+        self.remote = RemoteControl(self.robot, CONTROL_DT, gain if contact else 0, delay)
         self.model, self.data = self.robot.model, self.robot.data
         glfw.window_hint(glfw.SAMPLES, 4)
         self.win = glfw.create_window(1280, 800, TITLE, None, None)
@@ -42,7 +50,9 @@ class App:
             raise SystemExit("Could not open an OpenGL window. Update the graphics driver.")
         glfw.make_context_current(self.win)
         glfw.swap_interval(1)
-        self.teleop = Teleop()
+        self.teleop = Teleop(CONTACT_START) if contact else Teleop()
+        self.forces = deque(maxlen=round(TRACE_TIME / CONTROL_DT))
+        self.figure = self._make_figure() if contact else None
         self.pad = Gamepad()
         self.cursor = None
         self.active = True         # False while paused with Circle
@@ -52,7 +62,7 @@ class App:
         self.diagram = self._load_diagram()
         self.opt = mujoco.MjvOption()
         self.cam = mujoco.MjvCamera()
-        self._aim(self.cam, VIEW)
+        self._aim(self.cam, self.view)
         self.scene = mujoco.MjvScene(self.model, maxgeom=2000)
         self.ctx = mujoco.MjrContext(self.model, mujoco.mjtFontScale.mjFONTSCALE_100)
         self.home()
@@ -69,13 +79,15 @@ class App:
     def home(self):
         self.teleop.reset()
         self.robot.place(self.teleop.psi)
+        self.remote.reset()
+        self.forces.clear()
 
     def on_button(self, _, button, action, mods):
         """Double-click resets the view."""
         if button == glfw.MOUSE_BUTTON_LEFT and action == glfw.PRESS:
             now = glfw.get_time()
             if now - self.last_click < .3:
-                self._aim(self.cam, VIEW)
+                self._aim(self.cam, self.view)
             self.last_click = now
 
     def on_cursor(self, _, x, y):
@@ -111,6 +123,10 @@ class App:
             self.home()
         if new[glfw.GAMEPAD_BUTTON_B]:              # Circle
             self.active = not self.active
+        if self.contact:                            # press a stick: less or more delay
+            step = (float(new[glfw.GAMEPAD_BUTTON_RIGHT_THUMB])
+                    - float(new[glfw.GAMEPAD_BUTTON_LEFT_THUMB])) * DELAY_STEP
+            self.remote.delay = float(np.clip(self.remote.delay + step, 0, MAX_DELAY))
 
     # --- one control period, then physics
     def tick(self, pad):
@@ -121,8 +137,9 @@ class App:
             self.teleop.update(cmd, camera_axes(self.cam), CONTROL_DT)
         else:
             self.teleop.hold()
-        self.robot.command(self.teleop.psi)
-        self.robot.step(CONTROL_DT)
+        self.remote.step(self.teleop.psi)
+        if self.contact:
+            self.forces.append(np.linalg.norm(self.robot.contact_force()))
 
     # --- drawing
     def draw(self):
@@ -131,6 +148,8 @@ class App:
             return
         full = mujoco.MjrRect(0, 0, w, h)
         self._render(full, self.cam)
+        if self.contact and not self.help:
+            self._draw_forces(w, h)
         if self.help:
             self._draw_diagram(w, h)
 
@@ -146,12 +165,45 @@ class App:
             glfw.set_window_title(self.win, title)
             self.title = title
 
+    @staticmethod
+    def _make_figure():
+        f = mujoco.MjvFigure()
+        mujoco.mjv_defaultFigure(f)
+        f.flg_extend, f.flg_legend = 0, 0
+        f.flg_ticklabel[:] = 1
+        f.gridsize[:] = 6, 5
+        f.xformat, f.yformat = "%.0f", "%.2f"
+        f.xlabel = "seconds"
+        f.range[0] = -TRACE_TIME, 0
+        f.linewidth = 2
+        f.figurergba[:] = .97, .97, .98, 1
+        f.panergba[:] = 1, 1, 1, 1
+        f.gridrgb[:] = .85, .85, .87
+        f.textrgb[:] = .1, .1, .1
+        f.linergb[0] = .75, .25, .1
+        return f
+
+    def _draw_forces(self, w, h):
+        """Force between robot and post over the last seconds, bottom right."""
+        f, n = self.figure, len(self.forces)
+        skip = self.forces.maxlen // TRACE_POINTS
+        y = np.array(self.forces)[::-1][::skip]
+        f.linepnt[0] = len(y)
+        f.linedata[0][:2*len(y):2] = -np.arange(len(y)) * skip * CONTROL_DT
+        f.linedata[0][1:2*len(y):2] = y
+        f.range[1] = 0, max(1.0, np.ceil(y.max())) if n else 1.0
+        feedback = "" if self.remote.gain else ", no force feedback"
+        f.title = f"Contact force (N), delay {self.remote.delay * 1e3:.0f} ms{feedback}"
+        fw, fh = min(w, 460), min(h, 240)
+        mujoco.mjr_figure(mujoco.MjrRect(w - fw - 12, 12, fw, fh), f, self.ctx)
+
     def _load_diagram(self):
         """The images, largest first, up to the display scaling (100, 150, 200 %)."""
         scale = max(100, round(glfw.get_window_content_scale(self.win)[0] * 100))
         with np.load(DIAGRAM) as f:
-            sizes = sorted((int(k[1:]) for k in f.files), reverse=True)
-            return [np.ascontiguousarray(f[f"s{p}"][::-1]) for p in sizes if p <= scale]
+            kind = "c" if self.contact else "s"
+            sizes = sorted((int(k[1:]) for k in f.files if k[0] == kind), reverse=True)
+            return [np.ascontiguousarray(f[f"{kind}{p}"][::-1]) for p in sizes if p <= scale]
 
     def _draw_diagram(self, w, h):
         """Bottom centre, in the largest size that fits the window."""
@@ -199,5 +251,14 @@ def main():
     p = argparse.ArgumentParser(prog="snake", description=__doc__)
     p.add_argument("--no-compensation", action="store_true",
                    help="turn off the correction for line stretch, to see its effect")
+    p.add_argument("--contact", action="store_true",
+                   help="contact experiment: the robot can touch the post and yields to it")
+    p.add_argument("--delay", type=float, default=0, metavar="MS",
+                   help="contact experiment: round-trip delay at the start (ms)")
+    p.add_argument("--no-force-feedback", action="store_true",
+                   help="contact experiment: the robot does not yield to contact")
     a = p.parse_args()
-    App(compensate=not a.no_compensation).run()
+    if not 0 <= a.delay <= MAX_DELAY * 1e3:
+        p.error(f"--delay must be between 0 and {MAX_DELAY * 1e3:.0f}")
+    App(not a.no_compensation, a.contact, 0 if a.no_force_feedback else COMPLIANCE,
+        a.delay / 1e3).run()
