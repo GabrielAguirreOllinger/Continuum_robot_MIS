@@ -83,8 +83,55 @@ With compensation, what remains is mostly the difference between the circular ar
 and the chain of disks in the simulated robot. The controller also knows the exact line and bending
 stiffness here. A real robot would not be known that well, so expect larger errors.
 
+## Contact experiment
+
+Double-click `run_contact.bat`. The robot starts beside the post and can touch it. A trace shows the
+contact force.
+
+1. Push the tip against the post with the left stick, then let go. The robot rests quietly on it.
+2. Press the **right stick** like a button to add delay, 20 ms at a time. The **left stick** removes it.
+3. At 80 ms or more the robot starts to bounce on and off the post within a few seconds.
+
+Options: `--delay 120` starts with that round-trip delay (ms). `--no-force-feedback` stops the robot
+from yielding to contact.
+
+**Why it happens.** The controller follows the compliant motion control described in Section 4.3 of
+the same article. It estimates the contact load from the line forces, Eq. (13), and bends the robot
+away from it. This lowers the contact force, but it also closes a feedback loop through the contact.
+When the force signal arrives late, the robot still backs off after it has left the post, then still
+pushes after it has hit it.
+
+| Force feedback | Delay | In contact | In free space |
+|---|---|---|---|
+| Off | Any | Stable, high force | Stable |
+| On | Short | Stable, low force | Stable |
+| On | Long | **Unstable** | Stable |
+
+Delay alone is not enough: without force feedback it only makes the robot respond later.
+
+Resting on the post with the target 20 mm inside it, the contact force is 0.95 N without force feedback
+and 0.18 N with it. At 120 ms delay it swings between 0 and 0.56 N, about 2.3 impacts per second.
+
+The limit depends on the yielding gain (`COMPLIANCE`, 2 rad/Nm in the program):
+
+| Gain (rad/Nm) | Predicted limit | Longest stable | Shortest unstable |
+|---|---|---|---|
+| 1 | 142 ms | 150 ms | 160 ms |
+| 1.5 | 75 ms | 80 ms | 90 ms |
+| **2** | **49 ms** | **60 ms** | **70 ms** |
+| 3 | 26 ms | 30 ms | 40 ms |
+| 4 | 16 ms | 20 ms | 30 ms |
+
+The prediction is a linear delay equation with the robot's computed stiffness and nothing fitted.
+It is 4 to 11 ms below the longest stable delay. The limits belong to this invented robot.
+
+The code is in `snake/compliance.py`, and `tools/contact_study.py` computes these numbers.
+
 ## Assumed values
 
 All of these are assumptions: dimensions, bending and line stiffness, limits and speeds
-(`kinematics.py`, `control.py`), and masses, damping and drive lag (`model.py`). Gravity, friction,
-backlash and contact are not modelled, so the robot passes through the post and the floor.
+(`kinematics.py`, `control.py`), masses, damping, drive lag and post friction (`model.py`), and the
+yielding gain, its time constant and the force sensor noise (`compliance.py`). Gravity, line
+friction and backlash are not modelled. In the normal simulation there is no contact, so the robot
+passes through the post and the floor. In the contact experiment it can touch the post, but not
+the floor.

@@ -129,6 +129,12 @@ def line_lengths(bend):
     return out.ravel()
 
 
+def line_jacobian(bend, h=1e-5):
+    """Exact change of line lengths per bending angle at `bend` (J_LINES is at zero)."""
+    return np.column_stack([(line_lengths(bend + e) - line_lengths(bend - e)) / (2*h)
+                            for e in np.eye(2*N) * h])
+
+
 def rotvec(R):
     """Rotation matrix -> axis * angle, for any angle below 180 degrees."""
     v = 0.5 * np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
