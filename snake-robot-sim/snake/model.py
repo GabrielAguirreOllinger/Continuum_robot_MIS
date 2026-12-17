@@ -89,9 +89,8 @@ def _scene(spec):
     mat = spec.add_material(name="grid", texrepeat=[25, 25], texuniform=True)
     mat.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = tex.name
     w.add_geom(type=G.mjGEOM_PLANE, size=[.2, .2, .01], pos=[0, 0, -.26], material="grid")
-    for x, y, c in ((-.05, .04, [.2, .5, .9, 1]), (.05, .04, [.95, .75, .2, 1]),
-                    (-.05, -.04, [.3, .7, .4, 1]), (.05, -.04, [.85, .3, .3, 1])):
-        w.add_geom(type=G.mjGEOM_CYLINDER, size=[.004, .015, 0], pos=[x, y, -.245], rgba=c)
+    w.add_geom(name="post", type=G.mjGEOM_CYLINDER, size=[.004, .0225, 0], pos=[0, 0, -.2375],
+               rgba=[.95, .75, .2, 1])             # 45 mm tall, at the centre of the floor
     w.add_geom(type=G.mjGEOM_CYLINDER, size=[.006, .03, 0], pos=[0, 0, .025],
                rgba=[.7, .75, .8, .35])              # trocar
     w.add_light(pos=[.12, -.12, .12], dir=[-.4, .4, -1], cutoff=70, exponent=2,
