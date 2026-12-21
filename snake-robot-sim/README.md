@@ -16,11 +16,13 @@ At start the program asks for the number of bending segments, 2 to 6, in its con
 Enter keeps 6. `--segments N` gives the number on the command line and skips the question, for
 example `run_contact.bat --segments 4`. See [Number of segments](#number-of-segments).
 
-**On screen.** The world axes X (red), Y (green) and Z (blue) start at the base of the yellow post;
-Z points up. The small axes on the tip are its own x, y and z; z points out of the tip. The box at
-the top left says where each stick moves or turns the tip, in world axes, for the current view: it
-changes as you turn the view. A turn is given by its axis, with the right-hand rule (thumb along
-the axis, fingers show the turn). OPTIONS opens the diagram of the controls in a window of its own,
+**On screen.** The world axes X (red) and Y (green) start at the base of the yellow post, on the
+floor; Z, not drawn, points up. The small axes on the tip are its own x, y and z; z points out of the tip. The text at
+the top left says along which world axes each stick moves or turns the tip in the current view: it
+changes as you turn the view. The opposite stick direction does the reverse. A turn is given by
+its axis, with the right-hand rule (thumb along the axis, fingers show the turn). Two axes, as in
+"+X -Y", mean a direction between them. Controls that do not depend on the view (insertion,
+roll) are not listed. OPTIONS opens the diagram of the controls in a window of its own,
 which you can move, resize or close.
 
 `--no-compensation` turns off the correction for line stretch, to see its effect.

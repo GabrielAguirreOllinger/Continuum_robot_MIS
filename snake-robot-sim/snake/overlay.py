@@ -1,5 +1,6 @@
 """What is drawn on top of the scene: the world axes, axis labels and the legend that
-says which way the gamepad moves the tip in the current view.
+says which way the gamepad moves the tip in the current view. The world frame is shown
+by its X and Y axes only, on the floor; Z is up.
 
 The world frame has its origin at the base of the post (on the floor, below the shaft
 axis) and the directions of MuJoCo's world: z up, x and y level."""
@@ -7,7 +8,8 @@ import mujoco
 import numpy as np
 
 AXIS_COLORS = ((.85, .2, .2), (.2, .62, .3), (.15, .35, .9))     # x, y, z
-WORLD_AXIS_LENGTH = .06      # m; the z axis rises 15 mm above the 45 mm post
+WORLD_AXES = "XY"            # drawn world axes; Z (up) is left out
+WORLD_AXIS_LENGTH = .06      # m
 WORLD_AXIS_WIDTH = .0012     # m
 LABEL_GAP = 1.25             # labels sit a little beyond the end of each axis
 
@@ -16,9 +18,11 @@ def world_origin(floor_z):
     return np.array([0., 0., floor_z])
 
 
-def add_world_axes(scene, origin, length=WORLD_AXIS_LENGTH, width=WORLD_AXIS_WIDTH):
-    """Three arrows from the origin, added to the scene after mjv_updateScene."""
-    for axis, rgb in zip(np.eye(3), AXIS_COLORS):
+def add_world_axes(scene, origin, length=WORLD_AXIS_LENGTH, width=WORLD_AXIS_WIDTH,
+                   names=WORLD_AXES):
+    """An arrow from the origin for each named axis, added after mjv_updateScene."""
+    for i in ("XYZ".index(n) for n in names):
+        axis, rgb = np.eye(3)[i], AXIS_COLORS[i]
         if scene.ngeom >= scene.maxgeom:
             return
         g = scene.geoms[scene.ngeom]
@@ -30,9 +34,10 @@ def add_world_axes(scene, origin, length=WORLD_AXIS_LENGTH, width=WORLD_AXIS_WID
 
 
 def axis_labels(origin, rotation, length, names):
-    """(text, 3D point, colour) at the end of each axis of a frame."""
+    """(text, 3D point, colour) at the end of each named axis of a frame (x, y, z in any
+    case)."""
     return [(n, origin + rotation[:, i] * length * LABEL_GAP, AXIS_COLORS[i])
-            for i, n in enumerate(names)]
+            for n, i in ((n, "xyz".index(n.lower())) for n in names)]
 
 
 def project(scene, viewport, point):
@@ -60,33 +65,43 @@ def draw_labels(scene, viewport, ctx, labels, font=mujoco.mjtFont.mjFONT_BIG):
             mujoco.mjr_text(font, text, ctx, at[0], at[1], *(c * .8 for c in rgb))
 
 
+OFF_AXIS = np.sin(np.radians(22.5))    # a direction this far off an axis also names it
+
+
 def direction(v, names="XYZ"):
-    """A direction in world axes, such as '+X' or '+0.87X -0.50Y'."""
+    """The world axes that a direction lies along, with signs and no numbers: '+X', or
+    '+X -Y' when it lies between two axes (each at least 22.5 degrees from the other)."""
     v = np.asarray(v, float)
     v = v / np.linalg.norm(v)
-    i = int(np.argmax(np.abs(v)))
-    if abs(v[i]) > .985:
-        return f"{'+' if v[i] > 0 else '-'}{names[i]}"
-    return " ".join(f"{c:+.2f}{n}" for c, n in zip(v, names) if abs(c) >= .05)
+    order = np.argsort(-np.abs(v))
+    return " ".join(f"{'+' if v[i] > 0 else '-'}{names[i]}" for i in order
+                    if abs(v[i]) >= OFF_AXIS)
 
 
 def stick_legend(view, tip_axis, redundant=True):
-    """Two columns for mjr_overlay: control, and what it does in world axes.
+    """Rows (control, effect) for the controls whose effect depends on the view: where
+    they move or turn the tip, in world axes. Turns are given by their axis, with the
+    right-hand rule. The opposite stick direction does the reverse.
 
-    view: columns camera right, up, forward (world). tip_axis: the tip's z axis.
-    Each move is the direction the tip travels. Each turn is a rotation axis, with the
-    right-hand rule: thumb along the axis, fingers curl the way the tip turns."""
+    view: columns camera right, up, forward (world). tip_axis: the tip's z axis."""
     a = np.asarray(tip_axis) / np.linalg.norm(tip_axis)
-    rows = [("STICKS IN WORLD AXES", "these change when the view turns"),
-            ("Left, down, L1", "the reverse of the line below"),
-            ("Left stick right", "move tip  " + direction(view[:, 0])),
-            ("Left stick up", "move tip  " + direction(view[:, 1])),
-            ("D-pad up", "move tip  " + direction(view[:, 2]) + "  (into the view)")]
+    rows = [("Tip, in world axes", "turns: right-hand rule"),
+            ("Left stick right", "move " + direction(view[:, 0])),
+            ("Left stick up", "move " + direction(view[:, 1])),
+            ("D-pad up", "move " + direction(view[:, 2]))]
     for name, toward in (("Right stick right", view[:, 0]), ("Right stick up", view[:, 1])):
         turn = np.cross(a, toward)
-        rows.append((name, "no turn: tip points this way" if np.linalg.norm(turn) < .05 else
-                     "turn about " + direction(turn) + "  (right-hand rule)"))
-    rows.append(("R1", "roll about tip axis z  " + direction(a)))
+        rows.append((name, "none" if np.linalg.norm(turn) < .05 else "turn " + direction(turn)))
     if redundant:
-        rows.append(("D-pad right", "push body " + direction(view[:, 0]) + ", tip stays"))
-    return "\n".join(r[0] for r in rows), "\n".join(r[1] for r in rows)
+        rows.append(("D-pad right", "body " + direction(view[:, 0])))
+    return rows
+
+
+def draw_legend(ctx, viewport, rows, margin=10, gap=24):
+    """Black text in two columns at the top left, with no background."""
+    font = mujoco.mjtFont.mjFONT_NORMAL
+    width = max(sum(ctx.charWidth[ord(c)] for c in left) for left, _ in rows)
+    for i, (left, right) in enumerate(rows):
+        y = 1 - (margin + (i + 1) * ctx.charHeight * 1.05) / viewport.height
+        for x, text in ((margin, left), (margin + width + gap, right)):
+            mujoco.mjr_text(font, text, ctx, x / viewport.width, y, 0, 0, 0)

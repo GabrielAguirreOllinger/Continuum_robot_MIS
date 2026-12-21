@@ -73,6 +73,9 @@ class App:
         self._aim(self.cam, self.view)
         self.scene = mujoco.MjvScene(self.model, maxgeom=2000)
         self.ctx = mujoco.MjrContext(self.model, mujoco.mjtFontScale.mjFONTSCALE_100)
+        # Fonts 1.5 times larger, for the legend and the force graph
+        self.text_ctx = mujoco.MjrContext(mujoco.MjModel.from_xml_string("<mujoco/>"),
+                                          mujoco.mjtFontScale.mjFONTSCALE_150)
         self.home()
         glfw.set_cursor_pos_callback(self.win, self.on_cursor)
         glfw.set_scroll_callback(self.win, self.on_scroll)
@@ -200,8 +203,13 @@ class App:
         f.range[1] = 0, max(1.0, np.ceil(y.max())) if n else 1.0
         feedback = "" if self.remote.gain else ", no force feedback"
         f.title = f"Contact force (N), delay {self.remote.delay * 1e3:.0f} ms{feedback}"
-        fw, fh = min(w, 460), min(h, 240)
-        mujoco.mjr_figure(mujoco.MjrRect(w - fw - 12, 12, fw, fh), f, self.ctx)
+        fw, fh = min(w, 640), min(h, 330)
+        # Drawn twice, one pixel apart, with nothing behind the second copy: bold text
+        mujoco.mjr_figure(mujoco.MjrRect(w - fw - 12, 12, fw, fh), f, self.text_ctx)
+        back, pane = f.figurergba[3], f.panergba[3]
+        f.figurergba[3] = f.panergba[3] = 0
+        mujoco.mjr_figure(mujoco.MjrRect(w - fw - 11, 12, fw, fh), f, self.text_ctx)
+        f.figurergba[3], f.panergba[3] = back, pane
 
     def _load_diagram(self):
         """The images at every size (100, 150, 200 %), smallest first, upside down for
@@ -281,14 +289,14 @@ class App:
         overlay.add_world_axes(self.scene, origin)
         mujoco.mjr_render(rect, self.scene, self.ctx)
         tip = self.data.site("tip")
-        labels = overlay.axis_labels(origin, np.eye(3), overlay.WORLD_AXIS_LENGTH, "XYZ")
+        labels = overlay.axis_labels(origin, np.eye(3), overlay.WORLD_AXIS_LENGTH,
+                                     overlay.WORLD_AXES)
         labels += overlay.axis_labels(tip.xpos.copy(), tip.xmat.reshape(3, 3).copy(),
                                       TIP_AXIS_LENGTH, "xyz")
         overlay.draw_labels(self.scene, rect, self.ctx, labels)
-        left, right = overlay.stick_legend(camera_axes(cam), self.teleop.target[:3, 2],
-                                           REDUNDANT)
-        mujoco.mjr_overlay(mujoco.mjtFont.mjFONT_NORMAL, mujoco.mjtGridPos.mjGRID_TOPLEFT,
-                           rect, left, right, self.ctx)
+        overlay.draw_legend(self.text_ctx, rect,
+                            overlay.stick_legend(camera_axes(cam), self.teleop.target[:3, 2],
+                                                 REDUNDANT))
 
     def screenshot(self):
         w, h = glfw.get_framebuffer_size(self.win)
@@ -316,6 +324,7 @@ class App:
             glfw.swap_buffers(self.win)
             self._draw_controls()
         self.ctx.free()
+        self.text_ctx.free()
         if self.controls_ctx:
             self.controls_ctx.free()
         glfw.terminate()

@@ -17,23 +17,24 @@ class Cam:
 
 def test_direction_names():
     assert O.direction([0, 0, 2]) == "+Z" and O.direction([-1, 0, 0]) == "-X"
-    assert O.direction([np.sqrt(3) / 2, -.5, 0]) == "+0.87X -0.50Y"
+    assert O.direction([np.sqrt(3) / 2, -.5, 0]) == "+X -Y"      # 30 degrees off X
+    assert O.direction([.95, .3, 0]) == "+X"                      # 17 degrees off X
 
 
 def rows(view, tip_axis):
-    left, right = O.stick_legend(view, tip_axis)
-    return dict(zip(left.split("\n"), right.split("\n")))
+    return dict(O.stick_legend(view, tip_axis))
 
 
 def test_legend_in_a_plain_view():
     """Camera looking along +Y, level: right is +X, up is +Z, into the view is +Y."""
     r = rows(camera_axes(Cam(90, 0)), [0, 0, -1])
-    assert r["Left stick right"] == "move tip  +X"
-    assert r["Left stick up"] == "move tip  +Z"
-    assert r["D-pad up"].startswith("move tip  +Y")
+    assert r["Left stick right"] == "move +X"
+    assert r["Left stick up"] == "move +Z"
+    assert r["D-pad up"] == "move +Y"
     # tip pointing down, swung to the right (+X): a turn about -Y by the right-hand rule
-    assert r["Right stick right"].startswith("turn about -Y")
-    assert r["R1"] == "roll about tip axis z  -Z"
+    assert r["Right stick right"] == "turn -Y"
+    assert "R1" not in r                       # roll does not depend on the view
+    assert "D-pad right" not in O.stick_legend(camera_axes(Cam(90, 0)), [0, 0, -1], False)
 
 
 @pytest.mark.parametrize("az, el", ((90, -15), (60, -25), (150, -10), (-30, 40)))
@@ -47,15 +48,14 @@ def test_legend_matches_what_the_controller_does(az, el):
                      (Command(move=np.array([0, 0, 1e-3])), "D-pad up")):
         before = t.target[:3, 3].copy()
         t.update(cmd, view, .005)
-        assert r[row].startswith("move tip  " + O.direction(t.target[:3, 3] - before))
+        assert r[row] == "move " + O.direction(t.target[:3, 3] - before)
     for cmd, row in ((Command(point=np.array([1e-3, 0])), "Right stick right"),
-                     (Command(point=np.array([0, 1e-3])), "Right stick up"),
-                     (Command(roll=1e-3), "R1")):
+                     (Command(point=np.array([0, 1e-3])), "Right stick up")):
         t = Teleop()
         before = t.target[:3, :3].copy()
         t.update(cmd, view, .005)
         turn = K.rotvec(t.target[:3, :3] @ before.T)
-        assert O.direction(turn) in r[row]
+        assert r[row] == "turn " + O.direction(turn)
 
 
 def test_labels_project_onto_the_scene():
@@ -78,8 +78,9 @@ def test_world_axes_start_at_the_post_base():
     scene = mujoco.MjvScene(Robot().model, 100)
     origin = O.world_origin(-.26)
     O.add_world_axes(scene, origin)
-    assert scene.ngeom == 3
-    assert np.allclose([scene.geoms[i].pos for i in range(3)], origin)
+    assert scene.ngeom == 2                    # X and Y; Z is not drawn
+    assert np.allclose([scene.geoms[i].pos for i in range(2)], origin)
+    assert [t for t, _, _ in O.axis_labels(origin, np.eye(3), 1, O.WORLD_AXES)] == ["X", "Y"]
 
 
 def test_resize():
