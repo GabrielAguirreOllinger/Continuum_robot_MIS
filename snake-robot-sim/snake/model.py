@@ -19,6 +19,7 @@ G = mujoco.mjtGeom
 # The scene follows the length of the robot: the floor is FLOOR_GAP below the tip of the
 # straight robot at the contact experiment's insertion, and the post stands on the floor
 POST_RADIUS, POST_HEIGHT, FLOOR_GAP = .004, .045, .017
+TIP_AXIS_LENGTH, TIP_AXIS_RADIUS = .0165, .0003     # small axes on the tip, labelled by app.py
 FLOOR_Z = -(CONTACT_INSERTION + K.N * K.L + FLOOR_GAP)
 
 
@@ -63,8 +64,9 @@ def build(contact=False):
     parent.add_site(name="tip", pos=[0, 0, h/2])
     for axis, rgba in zip(np.eye(3), ([.85, .2, .2, 1], [.2, .65, .3, 1], [.15, .35, .9, 1])):
         start = np.array([0, 0, h/2])
-        parent.add_geom(type=G.mjGEOM_CAPSULE, fromto=[*start, *(start + axis * .011)],
-                        size=[.0006, 0, 0], rgba=rgba, mass=1e-6)
+        end = start + axis * TIP_AXIS_LENGTH
+        parent.add_geom(type=G.mjGEOM_CAPSULE, fromto=[*start, *end],
+                        size=[TIP_AXIS_RADIUS, 0, 0], rgba=rgba, mass=1e-6)
     for name in ("rotation", "insertion"):
         a = spec.add_actuator(name=name, target=name, trntype=mujoco.mjtTrn.mjTRN_JOINT)
         m = BASE_INERTIA[name]

@@ -1,6 +1,7 @@
 """Live viewer. Run: python -m snake [--segments N] [--contact]
 
-The gamepad moves the robot tip; the mouse moves the view."""
+The gamepad moves the robot tip; the mouse moves the view. OPTIONS opens the diagram of
+the controls in a window of its own, which can be moved and resized."""
 import argparse
 import time
 from collections import deque
@@ -10,12 +11,12 @@ import glfw
 import mujoco
 import numpy as np
 
-from . import config
+from . import config, overlay
 from .compliance import COMPLIANCE, MAX_DELAY, RemoteControl
 from .control import CONTACT_START, REDUNDANT, Teleop
 from .inputs import Gamepad
 from .kinematics import N
-from .model import FLOOR_Z, Robot
+from .model import FLOOR_Z, TIP_AXIS_LENGTH, Robot
 
 CONTROL_DT = 0.005
 # Camera: lookat, distance, azimuth, elevation. Both views follow the size of the scene,
@@ -28,6 +29,7 @@ TRACE_TIME, TRACE_POINTS = 5.0, 250      # force trace: seconds shown, points
 # Diagram of the controls, one image per display scaling. Drawn by tools/draw_gamepad.py
 DIAGRAM = Path(__file__).resolve().parent / "assets" / "gamepad.npz"
 TITLE = f"Snake robot simulator, {N} segments"
+CONTROLS_TITLE = "Snake robot controls"
 
 
 def camera_axes(cam):
@@ -64,6 +66,8 @@ class App:
         self.clutch = False
         self.help = False          # OPTIONS shows the diagram of the controls
         self.diagram = self._load_diagram()
+        self.controls, self.controls_ctx = self._make_controls_window()
+        self._fitted = None        # the diagram resized to the controls window
         self.opt = mujoco.MjvOption()
         self.cam = mujoco.MjvCamera()
         self._aim(self.cam, self.view)
@@ -152,10 +156,8 @@ class App:
             return
         full = mujoco.MjrRect(0, 0, w, h)
         self._render(full, self.cam)
-        if self.contact and not self.help:
+        if self.contact:
             self._draw_forces(w, h)
-        if self.help:
-            self._draw_diagram(w, h)
 
     def show_status(self):
         """Gamepad name and state, in the window's title bar."""
@@ -202,28 +204,91 @@ class App:
         mujoco.mjr_figure(mujoco.MjrRect(w - fw - 12, 12, fw, fh), f, self.ctx)
 
     def _load_diagram(self):
-        """The images, largest first, up to the display scaling (100, 150, 200 %)."""
-        scale = max(100, round(glfw.get_window_content_scale(self.win)[0] * 100))
+        """The images at every size (100, 150, 200 %), smallest first, upside down for
+        mjr_drawPixels."""
         with np.load(DIAGRAM) as f:
             kind = ("c" if self.contact else "s") + ("" if REDUNDANT else "f")
-            sizes = sorted((int(k[len(kind):]) for k in f.files
-                            if k.rstrip("0123456789") == kind), reverse=True)
-            return [np.ascontiguousarray(f[f"{kind}{p}"][::-1]) for p in sizes if p <= scale]
+            sizes = sorted(int(k[len(kind):]) for k in f.files
+                           if k.rstrip("0123456789") == kind)
+            return [np.ascontiguousarray(f[f"{kind}{p}"][::-1]) for p in sizes]
 
-    def _draw_diagram(self, w, h):
-        """Bottom centre, in the largest size that fits the window."""
-        image = next((i for i in self.diagram if i.shape[1] <= w and i.shape[0] <= h),
-                     self.diagram[-1])
-        ih, iw = image.shape[:2]
-        rect = mujoco.MjrRect(max(0, (w - iw) // 2), min(12, max(0, h - ih)), iw, ih)
-        # This also turns off depth testing, which would hide the image behind the scene
-        mujoco.mjr_rectangle(rect, 1, 1, 1, 1)
-        mujoco.mjr_drawPixels(image.ravel(), None, rect, self.ctx)
+    # --- the diagram of the controls, in a window of its own
+    def _make_controls_window(self):
+        """Hidden until OPTIONS is pressed. It keeps the diagram's proportions when it is
+        resized, and it has its own drawing context."""
+        ih, iw = self.diagram[0].shape[:2]
+        glfw.window_hint(glfw.VISIBLE, glfw.FALSE)
+        glfw.window_hint(glfw.FOCUS_ON_SHOW, glfw.FALSE)
+        win = glfw.create_window(iw, ih, CONTROLS_TITLE, None, None)
+        glfw.default_window_hints()
+        if not win:
+            return None, None
+        glfw.set_window_aspect_ratio(win, iw, ih)
+        x, y = glfw.get_window_pos(self.win)
+        w, _ = glfw.get_window_size(self.win)
+        glfw.set_window_pos(win, x + max(0, w - iw), y + 40)   # over the main window's right
+        glfw.make_context_current(win)
+        glfw.swap_interval(0)          # the main window already waits for the screen
+        ctx = mujoco.MjrContext(mujoco.MjModel.from_xml_string("<mujoco/>"),
+                                mujoco.mjtFontScale.mjFONTSCALE_100)
+        glfw.make_context_current(self.win)
+        return win, ctx
 
+    def _sync_controls(self):
+        """Show or hide the controls window to match OPTIONS. Closing it counts as OPTIONS."""
+        if not self.controls:
+            return
+        if glfw.window_should_close(self.controls):
+            glfw.set_window_should_close(self.controls, False)
+            self.help = False
+        shown = bool(glfw.get_window_attrib(self.controls, glfw.VISIBLE))
+        if self.help and not shown:
+            glfw.show_window(self.controls)
+        elif shown and not self.help:
+            glfw.hide_window(self.controls)
+
+    def _draw_controls(self):
+        if not (self.controls and self.help):
+            return
+        glfw.make_context_current(self.controls)
+        w, h = glfw.get_framebuffer_size(self.controls)
+        if w and h:
+            image = self._fit_diagram(w, h)
+            ih, iw = image.shape[:2]
+            mujoco.mjr_rectangle(mujoco.MjrRect(0, 0, w, h), 1, 1, 1, 1)
+            mujoco.mjr_drawPixels(image.ravel(), None,
+                                  mujoco.MjrRect((w - iw) // 2, (h - ih) // 2, iw, ih),
+                                  self.controls_ctx)
+            glfw.swap_buffers(self.controls)
+        glfw.make_context_current(self.win)
+
+    def _fit_diagram(self, w, h):
+        """The diagram scaled to fit w x h pixels, from the smallest stored size that is
+        large enough. Kept until the window changes size."""
+        if self._fitted is None or self._fitted[0] != (w, h):
+            src = next((i for i in self.diagram if i.shape[1] >= w and i.shape[0] >= h),
+                       self.diagram[-1])
+            k = min(w / src.shape[1], h / src.shape[0])
+            size = max(1, round(src.shape[1] * k)), max(1, round(src.shape[0] * k))
+            self._fitted = (w, h), np.ascontiguousarray(resize(src, *size))
+        return self._fitted[1]
+
+    # --- the scene, with axes, labels and the legend of the sticks
     def _render(self, rect, cam):
         mujoco.mjv_updateScene(self.model, self.data, self.opt, None, cam,
                                mujoco.mjtCatBit.mjCAT_ALL, self.scene)
+        origin = overlay.world_origin(FLOOR_Z)
+        overlay.add_world_axes(self.scene, origin)
         mujoco.mjr_render(rect, self.scene, self.ctx)
+        tip = self.data.site("tip")
+        labels = overlay.axis_labels(origin, np.eye(3), overlay.WORLD_AXIS_LENGTH, "XYZ")
+        labels += overlay.axis_labels(tip.xpos.copy(), tip.xmat.reshape(3, 3).copy(),
+                                      TIP_AXIS_LENGTH, "xyz")
+        overlay.draw_labels(self.scene, rect, self.ctx, labels)
+        left, right = overlay.stick_legend(camera_axes(cam), self.teleop.target[:3, 2],
+                                           REDUNDANT)
+        mujoco.mjr_overlay(mujoco.mjtFont.mjFONT_NORMAL, mujoco.mjtGridPos.mjGRID_TOPLEFT,
+                           rect, left, right, self.ctx)
 
     def screenshot(self):
         w, h = glfw.get_framebuffer_size(self.win)
@@ -237,6 +302,7 @@ class App:
             glfw.poll_events()
             pad = self.pad.read()
             self.pad_buttons(pad)
+            self._sync_controls()
             self.show_status()
             now = time.perf_counter()
             owed = min(owed + now - last, .1)      # after a stall, skip time rather than race
@@ -248,8 +314,25 @@ class App:
             if on_frame and on_frame(self) is False:
                 break
             glfw.swap_buffers(self.win)
+            self._draw_controls()
         self.ctx.free()
+        if self.controls_ctx:
+            self.controls_ctx.free()
         glfw.terminate()
+
+
+def resize(image, w, h):
+    """Bilinear resizing of an RGB image to w x h pixels, with NumPy only."""
+    ih, iw = image.shape[:2]
+    y = np.clip((np.arange(h) + .5) * ih / h - .5, 0, ih - 1)
+    x = np.clip((np.arange(w) + .5) * iw / w - .5, 0, iw - 1)
+    y0, x0 = y.astype(int), x.astype(int)
+    y1, x1 = np.minimum(y0 + 1, ih - 1), np.minimum(x0 + 1, iw - 1)
+    fy, fx = (y - y0)[:, None, None], (x - x0)[None, :, None]
+    im = image.astype(np.float32)
+    top = im[y0][:, x0] * (1 - fx) + im[y0][:, x1] * fx
+    bottom = im[y1][:, x0] * (1 - fx) + im[y1][:, x1] * fx
+    return (top * (1 - fy) + bottom * fy + .5).astype(np.uint8)
 
 
 def main():

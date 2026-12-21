@@ -12,8 +12,16 @@ Otherwise run `setup.bat` once first (64-bit Python 3.11 or newer).
 
 From a command prompt in this folder, `.venv\Scripts\python -m snake` does the same.
 
-`--segments N` chooses the number of bending segments, from 2 to 6 (default 6), for example
-`run_contact.bat --segments 4`. See [Number of segments](#number-of-segments).
+At start the program asks for the number of bending segments, 2 to 6, in its console window;
+Enter keeps 6. `--segments N` gives the number on the command line and skips the question, for
+example `run_contact.bat --segments 4`. See [Number of segments](#number-of-segments).
+
+**On screen.** The world axes X (red), Y (green) and Z (blue) start at the base of the yellow post;
+Z points up. The small axes on the tip are its own x, y and z; z points out of the tip. The box at
+the top left says where each stick moves or turns the tip, in world axes, for the current view: it
+changes as you turn the view. A turn is given by its axis, with the right-hand rule (thumb along
+the axis, fingers show the turn). OPTIONS opens the diagram of the controls in a window of its own,
+which you can move, resize or close.
 
 `--no-compensation` turns off the correction for line stretch, to see its effect.
 
