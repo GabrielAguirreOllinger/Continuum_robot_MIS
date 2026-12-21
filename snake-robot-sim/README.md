@@ -10,7 +10,12 @@ validation.
 Double-click `run_snake.bat`. If `davinci-5mm-sim` is already set up, nothing else is needed.
 Otherwise run `setup.bat` once first (64-bit Python 3.11 or newer).
 
-`run_snake.bat --no-compensation` turns off the correction for line stretch, to see its effect.
+From a command prompt in this folder, `.venv\Scripts\python -m snake` does the same.
+
+`--segments N` chooses the number of bending segments, from 2 to 6 (default 6), for example
+`run_contact.bat --segments 4`. See [Number of segments](#number-of-segments).
+
+`--no-compensation` turns off the correction for line stretch, to see its effect.
 
 ## Controls
 
@@ -41,12 +46,13 @@ Motion follows the current view. The arrows at the tip are its x (red), y (green
 
 ## The robot
 
-A straight shaft slides and turns in the trocar. It carries six bending segments, each 30 mm long
-and 8 mm wide. Each segment bends in two directions, so the robot has 2 + 6 x 2 = 14 controlled
-freedoms. A tip pose needs 6, which leaves **8 redundant freedoms**. The segments have no twist
-freedom.
+A straight shaft slides and turns in the trocar. It carries N bending segments (six unless you
+choose otherwise), each 30 mm long and 8 mm wide. Each segment bends in two directions, so the robot
+has 2 + 2N controlled freedoms, 14 with six segments. A tip pose needs 6, which leaves 2N - 4
+redundant freedoms: **8 with six segments**, none with two. The segments have no twist freedom.
 
-The simulated robot is a chain of 30 disks on 60 elastic joints, bent by 18 lines. The lines run
+The simulated robot is a chain of 5N disks on 10N elastic joints, bent by 3N lines: 30 disks,
+60 joints and 18 lines with six segments. The lines run
 from drives at the base, pass through the nearer segments and stretch under load. They can push as
 well as pull, as in a multibackbone robot.
 
@@ -127,9 +133,41 @@ It is 4 to 11 ms below the longest stable delay. The limits belong to this inven
 
 The code is in `snake/compliance.py`, and `tools/contact_study.py` computes these numbers.
 
+## Number of segments
+
+Choose N when the program starts with `--segments N`, from 2 to 6. Tools and tests read the
+environment variable `SNAKE_SEGMENTS` instead (`set SNAKE_SEGMENTS=4` on Windows). N cannot change
+while the program runs, because the limits, line map and MuJoCo model are built for it at start.
+
+Everything else follows from N: the lines (3 per segment, spread evenly around the robot), the
+floor and post (17 mm below the tip of the straight robot at the contact experiment's insertion),
+both camera views, the start poses and the diagram of the controls. The numbers in this README are
+for six segments unless stated.
+
+| Segments | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|
+| Length of the bending part | 60 mm | 90 mm | 120 mm | 150 mm | 180 mm |
+| Lines, disk joints | 6, 20 | 9, 30 | 12, 40 | 15, 50 | 18, 60 |
+| Controlled freedoms, spare | 6, **0** | 8, 2 | 10, 4 | 12, 6 | 14, 8 |
+| Contact: loop gain at C = 2 | 0.43 | 1.05 | 1.87 | 2.99 | 4.38 |
+| Contact force without, with force feedback | 5.6, 4.0 N | 2.4, 1.2 N | 1.6, 0.58 N | 1.2, 0.31 N | 0.95, 0.18 N |
+| Delay limit, predicted | none | 1.3 s | 191 ms | 91 ms | 53 ms |
+| Delay limit, simulated | stable at 300 ms | stable at 300 ms | 200 to 210 ms | 100 to 110 ms | 60 to 70 ms |
+
+The predicted limits here use 3.5 ms for the delay that sampling adds. A shorter robot is stiffer,
+and its bends have shorter levers to the contact point. The same yielding gain therefore relieves
+less force and closes a weaker loop: with two or three segments it stays stable at every delay that
+the program allows.
+
+**Two segments.** The tip pose then fixes the body shape. The body controls (D-pad left and right,
+R2) do nothing, and the diagram of the controls says so. When a segment reaches its bending limit,
+no other segment can take over, so the tip falls behind in position or angle near the edge of its
+range. The contact experiment starts with the tip 20 mm to the side of the shaft axis instead of
+30 mm, because two segments reach 30 mm only near their bending limit.
+
 ## Assumed values
 
-All of these are assumptions: dimensions, bending and line stiffness, limits and speeds
+All of these are assumptions: the number of segments (`--segments`), dimensions, bending and line stiffness, limits and speeds
 (`kinematics.py`, `control.py`), masses, damping, drive lag and post friction (`model.py`), and the
 yielding gain, its time constant and the force sensor noise (`compliance.py`). Gravity, line
 friction and backlash are not modelled. In the normal simulation there is no contact, so the robot

@@ -80,6 +80,7 @@ def test_pointing_and_rolling_keep_the_tip_in_place(t):
     assert pos < 2e-4 and ori > .4
 
 
+@pytest.mark.skipif(not C.REDUNDANT, reason="no spare freedoms")
 @pytest.mark.parametrize("side", (1, -1))
 def test_body_moves_while_the_tip_stays(t, side):
     """The redundancy at work."""
@@ -99,6 +100,15 @@ def test_body_moves_while_the_tip_stays(t, side):
     assert off_target(a, t)[0] < 2e-4
 
 
+@pytest.mark.skipif(C.REDUNDANT, reason="only without spare freedoms")
+def test_body_controls_do_nothing_without_spare_freedoms(t):
+    """With two segments the tip pose fixes the body shape."""
+    psi = t.psi.copy()
+    drive(t, cmd(body=1), 1)
+    drive(t, cmd(relax=True), 1)
+    assert np.abs(t.psi - psi).max() < 1e-9
+
+
 def test_clutch_holds_and_does_not_jump(t):
     t.relaxing = False
     drive(t, cmd((.1 * DT, 0, 0)), .2)
@@ -116,7 +126,9 @@ PUSHES = [cmd(np.array(d) * .1 * DT) for d in np.vstack([np.eye(3), -np.eye(3)])
 
 @pytest.mark.parametrize("c", PUSHES)
 def test_pushing_into_a_limit_settles(t, c):
-    qs = drive(t, c, 10)
+    """Held against a limit, the robot comes to rest. Rolling past the shaft's stop twists
+    the body until its bends are used up too: about 12 s with three segments."""
+    qs = drive(t, c, 20)
     within_limits(qs)
     step = np.diff(qs[-200:], axis=0)
     flips = (step[1:] * step[:-1] < 0) & (np.abs(step[1:]) > .02 * C.MAX_SPEED * DT)

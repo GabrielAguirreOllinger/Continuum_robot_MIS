@@ -6,7 +6,7 @@ import numpy as np
 
 from . import kinematics as K
 from .kinematics import DISKS
-from .control import HI, K_BEND, K_LINE, LO, line_positions
+from .control import CONTACT_INSERTION, HI, K_BEND, K_LINE, LO, line_positions
 
 TIMESTEP = 0.001
 # ASSUMED. Joint inertia and damping also keep the simulation stable
@@ -16,6 +16,10 @@ DRIVE_LAG = 0.01         # s, the low-level drive loop follows its reference wit
 BASE_INERTIA, BASE_BANDWIDTH = dict(rotation=1e-3, insertion=.2), 100.0
 COLORS = ([.20, .33, .55, 1], [.72, .76, .82, 1])
 G = mujoco.mjtGeom
+# The scene follows the length of the robot: the floor is FLOOR_GAP below the tip of the
+# straight robot at the contact experiment's insertion, and the post stands on the floor
+POST_RADIUS, POST_HEIGHT, FLOOR_GAP = .004, .045, .017
+FLOOR_Z = -(CONTACT_INSERTION + K.N * K.L + FLOOR_GAP)
 
 
 def build(contact=False):
@@ -98,12 +102,14 @@ def _scene(spec, contact):
                            rgb1=[1, 1, 1], rgb2=[.83, .83, .83])
     mat = spec.add_material(name="grid", texrepeat=[25, 25], texuniform=True)
     mat.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = tex.name
-    w.add_geom(type=G.mjGEOM_PLANE, size=[.2, .2, .01], pos=[0, 0, -.26], material="grid")
-    w.add_geom(name="post", type=G.mjGEOM_CYLINDER, size=[.004, .0225, 0], pos=[0, 0, -.2375],
-               rgba=[.95, .75, .2, 1])             # 45 mm tall, at the centre of the floor
-    if contact:
-        w.add_geom(name="post contact", type=G.mjGEOM_CAPSULE, size=[.004, .0185, 0],
-                   pos=[0, 0, -.2375], group=4, contype=0, conaffinity=1,
+    w.add_geom(type=G.mjGEOM_PLANE, size=[.2, .2, .01], pos=[0, 0, FLOOR_Z], material="grid")
+    post = [0, 0, FLOOR_Z + POST_HEIGHT / 2]          # at the centre of the floor
+    w.add_geom(name="post", type=G.mjGEOM_CYLINDER, size=[POST_RADIUS, POST_HEIGHT / 2, 0],
+               pos=post, rgba=[.95, .75, .2, 1])
+    if contact:          # the same shape, with rounded ends of the same height
+        w.add_geom(name="post contact", type=G.mjGEOM_CAPSULE,
+                   size=[POST_RADIUS, POST_HEIGHT / 2 - POST_RADIUS, 0],
+                   pos=post, group=4, contype=0, conaffinity=1,
                    friction=POST_FRICTION, solref=[.004, 1])
     w.add_geom(type=G.mjGEOM_CYLINDER, size=[.006, .03, 0], pos=[0, 0, .025],
                rgba=[.7, .75, .8, .35])              # trocar
@@ -117,7 +123,7 @@ def _scene(spec, contact):
     v.map.znear, v.map.zfar, v.map.shadowscale = .005, 20, 1
     v.quality.shadowsize, v.quality.offsamples = 4096, 4
     v.global_.offwidth, v.global_.offheight = 1920, 1080
-    spec.stat.extent, spec.stat.center = .4, [0, 0, -.1]
+    spec.stat.extent, spec.stat.center = 1.5 * -FLOOR_Z, [0, 0, FLOOR_Z / 2]
 
 
 class Robot:

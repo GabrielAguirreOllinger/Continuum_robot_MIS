@@ -4,19 +4,24 @@ Equation numbers refer to Dupont et al., "Continuum robots for medical
 interventions", Proc. IEEE 110(7), 2022, as numbered in the project's summary.
 
 Configuration psi = [base rotation, insertion, bx1, by1, ..., bxN, byN].
+The number of segments N is chosen at start-up, see config.py.
 bx, by are the bending angles of a segment (curvature times length), so a
 straight segment is not a singularity. Each segment is a circular arc.
 The base frame is at the trocar; the robot points along -z.
 """
 import numpy as np
 
-N = 6                    # bending segments
+from .config import SEGMENTS
+
+N = SEGMENTS             # bending segments, 2 to 6
 L = 0.030                # length of each segment
 DIAMETER = 0.008
 R_LINE = 0.0032          # distance of the actuation lines from the centre
 LINES = 3                # lines per segment
 DISKS = 5                # disks per segment
 NPSI = 2 + 2 * N
+TIP_FREEDOMS = 6         # position and orientation of the tip
+SPARE = NPSI - TIP_FREEDOMS     # redundant freedoms: 0 for two segments
 # Angle of each line around the robot, staggered so that lines do not overlap
 LINE_ANGLE = np.array([[2*np.pi*k/LINES + 2*np.pi*j/(LINES*N) for k in range(LINES)]
                        for j in range(N)])

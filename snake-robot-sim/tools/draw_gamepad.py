@@ -21,10 +21,13 @@ HIDDEN = {"L2, hold", "R2", "OPTIONS", "Triangle", "Cross, hold", "Square"}
 # Text that differs in the contact experiment
 CONTACT_TEXT = {"Left stick": "move tip; press for less delay",
                 "Right stick": "point the tip; press for more delay"}
+# Text that differs for a robot without spare freedoms (two segments)
+FIXED_TEXT = {"D-pad left, right": "no effect with 2 segments",
+              "R2": "no effect with 2 segments"}
 LINE, BODY, PART, TEXT, SOFT = "#4a4f57", "#eef0f3", "#ffffff", "#15181c", "#666c75"
 
 
-def draw(percent, contact=False):
+def draw(percent, contact=False, spare=True):
     fig = plt.figure(figsize=(W / 100, H / 100), dpi=percent)
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set(xlim=(0, W), ylim=(0, H))
@@ -42,6 +45,8 @@ def draw(percent, contact=False):
             return
         if contact:
             text = CONTACT_TEXT.get(key, text)
+        if not spare:
+            text = FIXED_TEXT.get(key, text)
         ax.plot(*zip(*points), color="#9aa1ab", lw=1, zorder=5, solid_capstyle="round")
         ax.add_patch(Circle(points[0], 2.4, fc="#1F3864", ec="none", zorder=6))
         x, y = points[-1]
@@ -120,7 +125,10 @@ def draw(percent, contact=False):
 
 
 if __name__ == "__main__":
-    images = {f"{kind}{p}": draw(p, kind == "c") for p in SCALES for kind in "sc"}
+    # Keys: s (normal) or c (contact experiment), f if the body cannot move on its own,
+    # then the display scaling in percent
+    images = {f"{kind}{fixed}{p}": draw(p, kind == "c", not fixed)
+              for p in SCALES for kind in "sc" for fixed in ("", "f")}
     OUT.parent.mkdir(exist_ok=True)
     np.savez_compressed(OUT, **images)
     print("wrote", OUT, OUT.stat().st_size // 1024, "KB")

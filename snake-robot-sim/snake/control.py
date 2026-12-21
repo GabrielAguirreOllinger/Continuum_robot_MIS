@@ -25,14 +25,44 @@ MAX_SPEED = np.r_[1.5, 0.08, [1.5] * (2*K.N)]      # rad/s, m/s, rad/s
 POS_WEIGHT, ORI_WEIGHT = 100.0, 1.0
 DAMPING = 0.02 * np.r_[1, 30, [1] * (2*K.N)]       # cost of moving each coordinate
 LEVER = np.r_[.1, 0, np.repeat(K.L * np.arange(K.N, 0, -1), 2)]   # distance to tip (m)
+# Body control uses the redundancy. With two segments there is none: the tip pose then
+# fixes the body shape, and the body controls do nothing
+REDUNDANT = K.SPARE > 0
 RELAX_RATE = 1.0         # 1/s, how fast the body straightens when it is free to
-BODY_SEGMENT = K.N // 2  # the body is pushed at the end of this segment
+BODY_SEGMENT = (K.N + 1) // 2     # the body is pushed at the end of this segment
 BODY_SPEED = 0.03        # m/s
 
-# Start beside the post, for the contact experiment
-CONTACT_START = np.r_[0, .063, np.ravel([[0, b] for b in (.144, .086, .029, -.029, -.086, -.144)])]
-# A curved start pose. The body then relaxes to the straightest shape with this tip pose
-_START = np.r_[0, .03, np.ravel([[0, .5], [0, .5], [0, .1], [0, -.3], [0, -.3], [0, -.2]])]
+
+def pose(insertion, bends):
+    """Configuration with the shaft unturned and all segments bent in one plane (by)."""
+    return np.r_[0, insertion, np.ravel([[0, b] for b in bends])]
+
+
+# A curved start pose: the bends fall linearly from the first segment to the last. With
+# spare freedoms the body then relaxes to the straightest shape with this tip pose
+START_INSERTION, START_BENDS = .03, (.5, -.4)
+_START = pose(START_INSERTION, np.linspace(*START_BENDS, K.N))
+
+# Contact experiment. The robot starts beside the post: an S-curve shifts the tip sideways
+# and leaves it pointing straight down. Bends fall linearly from +B to -B, the straightest
+# such shape for small bends. B gives a shift of CONTACT_SIDE where the robot can reach it
+# with bends of at most CONTACT_BEND; otherwise the shift that CONTACT_BEND gives
+CONTACT_INSERTION = .063
+CONTACT_SIDE = .030          # m, sideways from the shaft axis, where the post is
+CONTACT_BEND = .7 * MAX_BEND
+
+
+def _side_pose(side, insertion, most):
+    shape = np.linspace(1, -1, K.N)
+    lo, hi = 0., most
+    if K.fk(pose(insertion, hi * shape))[0, 3] > side:
+        for _ in range(60):                     # bisection: the shift grows with B
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if K.fk(pose(insertion, mid * shape))[0, 3] < side else (lo, mid)
+    return pose(insertion, hi * shape)
+
+
+CONTACT_START = _side_pose(CONTACT_SIDE, CONTACT_INSERTION, CONTACT_BEND)
 
 
 def solve_step(psi, target, dt, wish=None):
@@ -115,7 +145,7 @@ class Teleop:
     def __init__(self, start=_START):
         psi = start.copy()
         T = K.fk(psi)
-        for _ in range(2000):             # straightest body for the start pose
+        for _ in range(2000 if REDUNDANT else 0):     # straightest body for the start pose
             psi, _ = solve_step(psi, T, .02, self._relax(psi, .02))
         self._home = psi
         self.reset()
@@ -153,16 +183,21 @@ class Teleop:
         turn = (np.cross(axis, view[:, 0]) * cmd.point[0]
                 + np.cross(axis, view[:, 1]) * cmd.point[1] + axis * cmd.roll)
         T[:3, :3] = K.rotmat(turn) @ T[:3, :3]
+        self.psi, self.stopped = solve_step(self.psi, T, dt, self._body_wish(cmd, view, dt))
+        self._pull_back()
+        return self.psi
+
+    def _body_wish(self, cmd, view, dt):
+        """The wished body motion z. None without spare freedoms: the body controls then
+        do nothing, because any body motion would move the tip."""
+        if not REDUNDANT:
+            return None
         if cmd.relax:
             self.relaxing = True
         if cmd.body:
             self.relaxing = False          # keep the shape that the person makes
-            wish = self._push(view[:, 0] * cmd.body, dt)
-        else:
-            wish = self._relax(self.psi, dt) if self.relaxing else None
-        self.psi, self.stopped = solve_step(self.psi, T, dt, wish)
-        self._pull_back()
-        return self.psi
+            return self._push(view[:, 0] * cmd.body, dt)
+        return self._relax(self.psi, dt) if self.relaxing else None
 
     def _pull_back(self):
         """Keep the target near the tip, so reversing at a limit responds at once."""

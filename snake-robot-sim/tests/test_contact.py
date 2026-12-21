@@ -1,9 +1,18 @@
-"""Contact with the post: stable or not, depending on force feedback and delay."""
+"""Contact with the post: stable or not, depending on force feedback and delay.
+
+How strongly the robot yields, and so the longest stable delay, depends on the number
+of segments. The expectations come from the linear theory in tools/contact_study.py."""
+import sys
+from pathlib import Path
+
 import numpy as np
 import pytest
 
 from snake import compliance as Q, control as C, kinematics as K
 from snake.model import Robot
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import contact_study as S  # noqa: E402
 
 DT = .005
 START = K.fk(C.CONTACT_START)
@@ -26,6 +35,12 @@ def push(delay, gain=Q.COMPLIANCE, x=-.012, seconds=6):
     return np.array(out)[-300:].T
 
 
+@pytest.fixture(scope="module")
+def loop():
+    """Loop gain of the contact loop at the program's yielding gain."""
+    return Q.COMPLIANCE * S.loop_stiffness()
+
+
 def test_load_estimate_sees_only_contact():
     r = Robot(contact=True)
     r.place(C.CONTACT_START)
@@ -45,10 +60,12 @@ def test_delay_line():
     assert line(6, 0) == 6
 
 
-def test_yielding_lowers_the_force():
+def test_yielding_lowers_the_force(loop):
+    """Without delay the robot settles, and yielding divides the force by 1 + loop gain:
+    about 5 with six segments, 1.4 with two."""
     stiff, soft = push(0, gain=0)[0], push(0)[0]
     assert np.ptp(stiff) < .02 and np.ptp(soft) < .02
-    assert 0 < soft.mean() < .3 * stiff.mean()
+    assert soft.mean() / stiff.mean() == pytest.approx(1 / (1 + loop), rel=.15)
 
 
 def test_delay_alone_does_not_destabilise():
@@ -56,10 +73,18 @@ def test_delay_alone_does_not_destabilise():
     assert np.ptp(f) < .02 and np.ptp(x) < 5e-4
 
 
-def test_delay_with_force_feedback_is_unstable_in_contact():
-    f, x = push(.12)
-    assert f.min() == 0 and f.max() > .4         # repeatedly leaves and hits the post
-    assert np.ptp(x) > .005
+def test_long_delay_with_force_feedback(loop):
+    """Unstable well beyond the predicted limit. Where the theory finds no limit within the
+    program's range (loop gain below 1, as with two segments), stable at the longest delay."""
+    limit = S.critical_delay(loop)
+    if limit < Q.MAX_DELAY / 1.4:
+        delay = min(Q.MAX_DELAY, max(.12, 1.4 * limit))
+        f, x = push(delay, seconds=max(6, 40 * delay))   # slower growth at longer delays
+        assert f.min() == 0 and f.max() > .4     # repeatedly leaves and hits the post
+        assert np.ptp(x) > .005
+    else:
+        f, x = push(Q.MAX_DELAY, seconds=10)
+        assert np.ptp(f) < .02 and np.ptp(x) < 5e-4
 
 
 def test_short_delay_stays_stable():

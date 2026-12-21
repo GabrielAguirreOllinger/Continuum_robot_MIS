@@ -1,4 +1,4 @@
-"""Live viewer. Run: python -m snake [--contact]
+"""Live viewer. Run: python -m snake [--segments N] [--contact]
 
 The gamepad moves the robot tip; the mouse moves the view."""
 import argparse
@@ -10,20 +10,24 @@ import glfw
 import mujoco
 import numpy as np
 
+from . import config
 from .compliance import COMPLIANCE, MAX_DELAY, RemoteControl
-from .control import CONTACT_START, Teleop
+from .control import CONTACT_START, REDUNDANT, Teleop
 from .inputs import Gamepad
-from .model import Robot
+from .kinematics import N
+from .model import FLOOR_Z, Robot
 
 CONTROL_DT = 0.005
-# lookat, distance, azimuth, elevation
-VIEW = ((.03, 0, -.13), .40, 90, -15)
-CONTACT_VIEW = ((.005, 0, -.205), .20, 90, -12)
+# Camera: lookat, distance, azimuth, elevation. Both views follow the size of the scene,
+# from the trocar (z = 0) to the floor, which depends on the number of segments
+_DEPTH = -FLOOR_Z
+VIEW = ((.115 * _DEPTH, 0, -_DEPTH / 2), 1.54 * _DEPTH, 90, -15)      # whole robot
+CONTACT_VIEW = ((.005, 0, FLOOR_Z + .055), .20, 90, -12)            # robot and post
 DELAY_STEP = 0.02          # s
 TRACE_TIME, TRACE_POINTS = 5.0, 250      # force trace: seconds shown, points
 # Diagram of the controls, one image per display scaling. Drawn by tools/draw_gamepad.py
 DIAGRAM = Path(__file__).resolve().parent / "assets" / "gamepad.npz"
-TITLE = "Snake robot simulator"
+TITLE = f"Snake robot simulator, {N} segments"
 
 
 def camera_axes(cam):
@@ -201,8 +205,9 @@ class App:
         """The images, largest first, up to the display scaling (100, 150, 200 %)."""
         scale = max(100, round(glfw.get_window_content_scale(self.win)[0] * 100))
         with np.load(DIAGRAM) as f:
-            kind = "c" if self.contact else "s"
-            sizes = sorted((int(k[1:]) for k in f.files if k[0] == kind), reverse=True)
+            kind = ("c" if self.contact else "s") + ("" if REDUNDANT else "f")
+            sizes = sorted((int(k[len(kind):]) for k in f.files
+                            if k.rstrip("0123456789") == kind), reverse=True)
             return [np.ascontiguousarray(f[f"{kind}{p}"][::-1]) for p in sizes if p <= scale]
 
     def _draw_diagram(self, w, h):
@@ -249,6 +254,11 @@ class App:
 
 def main():
     p = argparse.ArgumentParser(prog="snake", description=__doc__)
+    p.add_argument("--segments", type=int, default=N, metavar="N",
+                   choices=range(config.MIN_SEGMENTS, config.MAX_SEGMENTS + 1),
+                   help=f"number of bending segments, {config.MIN_SEGMENTS} to "
+                        f"{config.MAX_SEGMENTS} (default {config.DEFAULT_SEGMENTS}). "
+                        "With 2 the robot has no spare freedoms, so the body controls do nothing")
     p.add_argument("--no-compensation", action="store_true",
                    help="turn off the correction for line stretch, to see its effect")
     p.add_argument("--contact", action="store_true",

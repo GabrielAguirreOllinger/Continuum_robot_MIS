@@ -1,7 +1,8 @@
 """Stability of the contact experiment: simulation against linear theory.
 
 Run from the snake-robot-sim folder: python tools/contact_study.py
-Takes several minutes. Prints the numbers that the README quotes.
+Takes several minutes. Prints the numbers that the README quotes. For another number of
+segments, set SNAKE_SEGMENTS first (Windows: set SNAKE_SEGMENTS=4).
 
 Theory. A robot that rests on a rigid post cannot move along the contact normal. A
 yielding motion dy then changes the contact force by -(a dy) / c, where a is the
@@ -107,17 +108,24 @@ def simulated_boundary(gain, guess, pool, timestep=None, step=.01):
 
 def study(gains=(1., 1.5, 2., 3., 4.)):
     stiff = loop_stiffness()
-    print(f"loop gain per unit of C: {stiff:.2f} Nm/rad")
+    print(f"{K.N} segments. Loop gain per unit of C: {stiff:.2f} Nm/rad")
     rows = []
     with ProcessPoolExecutor(2) as pool:
         for c in gains:
             T = critical_delay(c * stiff)
+            if T > Q.MAX_DELAY:          # nothing to find within the program's range
+                rows.append((c, c * stiff, T, None, None))
+                print(f"C {c}: loop gain {c*stiff:.2f}, predicted "
+                      + ("stable at any delay" if np.isinf(T) else f"{T*1e3:.0f} ms")
+                      + f", beyond the longest delay of {Q.MAX_DELAY*1e3:.0f} ms", flush=True)
+                continue
             lo, hi = simulated_boundary(c, T, pool)
             rows.append((c, c * stiff, T, lo, hi))
             print(f"C {c}: loop gain {c*stiff:.2f}, predicted {T*1e3:.0f} ms, "
                   f"simulated between {lo*1e3:.0f} and {hi*1e3:.0f} ms", flush=True)
-        lo, hi = simulated_boundary(2., critical_delay(2 * stiff), pool, timestep=5e-4)
-        print(f"C 2.0 with half the time step: between {lo*1e3:.0f} and {hi*1e3:.0f} ms")
+        if critical_delay(2 * stiff) <= Q.MAX_DELAY:
+            lo, hi = simulated_boundary(2., critical_delay(2 * stiff), pool, timestep=5e-4)
+            print(f"C 2.0 with half the time step: between {lo*1e3:.0f} and {hi*1e3:.0f} ms")
     return stiff, rows
 
 

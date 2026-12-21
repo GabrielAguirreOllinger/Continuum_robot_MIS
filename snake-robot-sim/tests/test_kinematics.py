@@ -24,10 +24,12 @@ def test_jacobian():
             assert np.allclose(J[:, i], num, atol=1e-6)
 
 
-def test_robot_is_redundant():
-    """14 coordinates for a 6-dimensional tip pose: 8 spare motions."""
+def test_spare_freedoms():
+    """2 + 2N coordinates for a 6-dimensional tip pose: 2N - 4 spare motions, 8 for six
+    segments and none for two. The Jacobian has full rank at every pose tried."""
+    assert K.SPARE == 2 * K.N - 4
     for psi in POSES:
-        assert K.NPSI - np.linalg.matrix_rank(K.jacobian(psi), tol=1e-6) == 8
+        assert K.NPSI - np.linalg.matrix_rank(K.jacobian(psi), tol=1e-6) == K.SPARE
 
 
 def test_line_map_matches_the_simulated_lines():
