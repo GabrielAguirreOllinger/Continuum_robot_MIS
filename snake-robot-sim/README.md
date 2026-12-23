@@ -12,9 +12,12 @@ Otherwise run `setup.bat` once first (64-bit Python 3.11 or newer).
 
 From a command prompt in this folder, `.venv\Scripts\python -m snake` does the same.
 
-At start the program asks for the number of bending segments, 2 to 6, in its console window;
-Enter keeps 6. `--segments N` gives the number on the command line and skips the question, for
-example `run_contact.bat --segments 4`. See [Number of segments](#number-of-segments).
+At start the program asks two questions in its console window: the number of bending segments,
+2 to 6 (Enter keeps 6), and the kind of actuation lines, 1 for push-pull lines or 2 for cables
+(Enter keeps push-pull lines). `--segments N` and `--lines push-pull` or `--lines cables` give the
+answers on the command line and skip the questions, for example
+`run_contact.bat --segments 4 --lines cables`. See [Number of segments](#number-of-segments) and
+[Cables](#cables). The questions are in `snake/config.py` (`ask_segments`, `ask_lines`).
 
 **On screen.** The world axes X (red) and Y (green) start at the base of the yellow post, on the
 floor; Z, not drawn, points up. The small axes on the tip are its own x, y and z; z points out of the tip. The text at
@@ -64,7 +67,7 @@ redundant freedoms: **8 with six segments**, none with two. The segments have no
 The simulated robot is a chain of 5N disks on 10N elastic joints, bent by 3N lines: 30 disks,
 60 joints and 18 lines with six segments. The lines run
 from drives at the base, pass through the nearer segments and stretch under load. They can push as
-well as pull, as in a multibackbone robot.
+well as pull, as in a multibackbone robot. With cables instead, see [Cables](#cables).
 
 ## The control method
 
@@ -175,9 +178,66 @@ no other segment can take over, so the tip falls behind in position or angle nea
 range. The contact experiment starts with the tip 20 mm to the side of the shaft axis instead of
 30 mm, because two segments reach 30 mm only near their bending limit.
 
+## Cables
+
+Choose cables with `--lines cables` or by answering 2 at start-up. Tools and tests read the
+environment variable `SNAKE_LINES` (`push-pull` or `cables`). A cable can pull but not push. The
+three cables of a segment, 120 degrees apart, can still bend it in any direction, so the
+controller is the same: the same tip-pose control and line map. Three things change.
+
+**Pretension that follows the pose.** Any cable that would have to push instead pulls less. For
+each segment the controller adds just enough tension to all three of its cables that the least
+loaded one still pulls with 2 N (`MIN_TENSION` in `control.py`). Equal tension in a segment's
+cables adds no bending moment, so the pose does not change. At a bend the directions that add no
+moment tilt a little, and the controller uses those, from the exact line map at that bend.
+
+**Closer disks.** Every cable squeezes the body with its tension, and the squeeze adds up towards
+the base: the first segment carries all 3N cables, about 150 N in total with six segments. A chain
+of disks 6 mm apart buckles under that squeeze into an S-shape inside each segment, which the
+cables cannot see or correct. A cable model on the usual 5 disks per segment had a median tip
+error of 5 mm, up to 17 mm. A stiffer chain does not help: the tension needed to bend it, and so
+the squeeze, rise with its stiffness (ten times stiffer joints gave 25 mm). Closer disks do help,
+as on a real cable-driven robot. With cables the model has 10 disks per segment, 3 mm apart, with
+the same stiffness per segment. That doubles the disk joints, and the simulation runs about two
+to four times slower, still in real time.
+
+**Load estimate.** A slack cable reads zero force and says nothing about its length, so the
+contact load is estimated from the taut lines only. In a test where one cable was let out until
+slack, this kept the estimate within 1e-5 Nm; using all lines gave 0.018 Nm, enough to make the
+robot yield to a load that is not there.
+
+| 20 random poses, held for 1 s | Tip error, median (largest) | Slack cables | Squeeze at the base, median |
+|---|---|---|---|
+| Push-pull lines, 6 segments | 0.38 mm (1.0 mm), 0.46 degrees | | |
+| Cables, 6 segments | 0.13 mm (0.33 mm), 0.07 degrees | none | 148 N |
+| Cables, 4 segments | 0.08 mm (0.21 mm) | none | 102 N |
+| Cables, 2 segments | 0.03 mm (0.06 mm) | none | 45 N |
+
+The cable robot is more accurate here because of its closer disks (the push-pull model on 10 disks
+per segment does as well) and because its forces come from the exact line map.
+
+**Pushed on the body.** A sideways push on the middle of the body moves the tip about as much as
+with push-pull lines while all cables stay taut: 4.2 mm for 0.5 N with six segments (push-pull
+4.0 mm). Larger pushes slacken cables on one side, and the robot gets softer: 1 N moves the tip
+9.7 mm (push-pull 8.1 mm), 2 N 23 mm (16 mm). The pretension sets this limit: a higher
+`MIN_TENSION` keeps more cables taut, but adds squeeze.
+
+**Contact experiment.** Yielding works as with push-pull lines: pushed 20 mm past the post with
+six segments, the robot settles at 0.19 N in both cases. Without yielding the cable robot presses
+with 0.73 N instead of 0.95 N, because six cables go slack and the robot gets softer. With six
+segments the contact loop turns unstable between 60 and 70 ms of delay, as with push-pull lines
+(predicted 51 ms). With four segments the cable robot stayed stable up to 280 ms and turned
+unstable at 300 ms, where push-pull lines turn unstable at 200 to 210 ms (predicted about 195 ms
+for both). The theory leaves out the dynamics of the disk chain, which differ with 10 disks; we
+have not checked further why. At 300 ms the swings carry the tip round the side of the post.
+
+Not modelled: friction of the cables in their holes, which grows with tension and with the bends
+they pass through, and which is usually the largest error in real cable-driven robots.
+
 ## Assumed values
 
-All of these are assumptions: the number of segments (`--segments`), dimensions, bending and line stiffness, limits and speeds
+All of these are assumptions: the number of segments (`--segments`), the kind of lines
+(`--lines`), the minimum cable tension, disks per segment, dimensions, bending and line stiffness, limits and speeds
 (`kinematics.py`, `control.py`), masses, damping, drive lag and post friction (`model.py`), and the
 yielding gain, its time constant and the force sensor noise (`compliance.py`). Gravity, line
 friction and backlash are not modelled. In the normal simulation there is no contact, so the robot

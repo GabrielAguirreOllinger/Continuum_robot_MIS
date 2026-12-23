@@ -1,4 +1,4 @@
-"""Live viewer. Run: python -m snake [--segments N] [--contact]
+"""Live viewer. Run: python -m snake [--segments N] [--lines push-pull|cables] [--contact]
 
 The gamepad moves the robot tip; the mouse moves the view. OPTIONS opens the diagram of
 the controls in a window of its own, which can be moved and resized."""
@@ -15,7 +15,7 @@ from . import config, overlay
 from .compliance import COMPLIANCE, MAX_DELAY, RemoteControl
 from .control import CONTACT_START, REDUNDANT, Teleop
 from .inputs import Gamepad
-from .kinematics import N
+from .kinematics import CABLES, N
 from .model import FLOOR_Z, TIP_AXIS_LENGTH, Robot
 
 CONTROL_DT = 0.005
@@ -28,7 +28,7 @@ DELAY_STEP = 0.02          # s
 TRACE_TIME, TRACE_POINTS = 5.0, 250      # force trace: seconds shown, points
 # Diagram of the controls, one image per display scaling. Drawn by tools/draw_gamepad.py
 DIAGRAM = Path(__file__).resolve().parent / "assets" / "gamepad.npz"
-TITLE = f"Snake robot simulator, {N} segments"
+TITLE = f"Snake robot simulator, {N} segments, {'cables' if CABLES else 'push-pull lines'}"
 CONTROLS_TITLE = "Snake robot controls"
 
 
@@ -351,6 +351,9 @@ def main():
                    help=f"number of bending segments, {config.MIN_SEGMENTS} to "
                         f"{config.MAX_SEGMENTS} (default {config.DEFAULT_SEGMENTS}). "
                         "With 2 the robot has no spare freedoms, so the body controls do nothing")
+    p.add_argument("--lines", default=config.LINES, choices=config.LINE_KINDS,
+                   help="push-pull lines (default), or cables, which can only pull. Without "
+                        "--segments and --lines, the program asks for both at start-up")
     p.add_argument("--no-compensation", action="store_true",
                    help="turn off the correction for line stretch, to see its effect")
     p.add_argument("--contact", action="store_true",

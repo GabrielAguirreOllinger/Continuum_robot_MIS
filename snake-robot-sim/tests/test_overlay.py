@@ -113,3 +113,30 @@ def test_command_line_and_environment_skip_the_question(monkeypatch):
     assert config.segments_from_args(["--help"], ask=True) == config.DEFAULT_SEGMENTS
     monkeypatch.setattr(config, "ask_segments", lambda: 2)
     assert config.segments_from_args([], ask=True) == 2
+
+
+def test_question_about_the_lines():
+    answers = iter(["", "3", "2", "c", "push-pull", "1"])
+    said = []
+    ask = lambda: config.ask_lines(lambda q: next(answers), said.append)   # noqa: E731
+    assert [ask() for _ in range(5)] == ["push-pull", "cables", "cables", "push-pull",
+                                         "push-pull"]
+    assert len(said) == 1                       # "3" is no answer
+
+    def eof(q):
+        raise EOFError
+    assert config.ask_lines(eof) == "push-pull"
+
+
+def test_command_line_and_environment_skip_the_lines_question(monkeypatch):
+    def never(*a):
+        raise AssertionError("asked")
+    monkeypatch.setattr(config, "ask_lines", never)
+    monkeypatch.delenv(config.ENV_LINES, raising=False)
+    assert config.lines_from_args(["--lines", "cables"], ask=True) == "cables"
+    monkeypatch.setenv(config.ENV_LINES, "cables")
+    assert config.lines_from_args([], ask=True) == "cables"
+    monkeypatch.delenv(config.ENV_LINES)
+    assert config.lines_from_args(["--help"], ask=True) == "push-pull"
+    with pytest.raises(SystemExit):
+        config.lines_from_args(["--lines", "rope"])

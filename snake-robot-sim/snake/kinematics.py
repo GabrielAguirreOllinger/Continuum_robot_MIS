@@ -11,14 +11,17 @@ The base frame is at the trocar; the robot points along -z.
 """
 import numpy as np
 
-from .config import SEGMENTS
+from .config import CABLES, SEGMENTS
 
 N = SEGMENTS             # bending segments, 2 to 6
 L = 0.030                # length of each segment
 DIAMETER = 0.008
 R_LINE = 0.0032          # distance of the actuation lines from the centre
 LINES = 3                # lines per segment
-DISKS = 5                # disks per segment
+# Disks per segment. Cables squeeze the body with their tension, and a chain of disks
+# buckles under that squeeze when the disks are far apart (README, Cables). Closer disks,
+# as on a cable-driven robot, keep it straight; the stiffness of a segment is the same
+DISKS = 10 if CABLES else 5
 NPSI = 2 + 2 * N
 TIP_FREEDOMS = 6         # position and orientation of the tip
 SPARE = NPSI - TIP_FREEDOMS     # redundant freedoms: 0 for two segments
@@ -116,28 +119,39 @@ J_LINES = _line_map()
 _HOLES = R_LINE * np.stack([np.cos(LINE_ANGLE), np.sin(LINE_ANGLE)], axis=-1)   # N, LINES, 2
 
 
+def _through_segment(i, bx, by):
+    """Change in length, within segment i, of the lines that pass through it (those of
+    segments i to N), for its bending angles."""
+    h = L / DISKS
+    c, s = np.cos(bx / DISKS), np.sin(bx / DISKS)
+    Rx = np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+    c, s = np.cos(by / DISKS), np.sin(by / DISKS)
+    Ry = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+    p = _HOLES[i:].reshape(-1, 2)
+    a = np.c_[p, np.full(len(p), -h/2)]             # hole in one disk
+    b = np.c_[p, np.full(len(p), h/2)] @ (Rx @ Ry).T    # and in the next one
+    return DISKS * (np.linalg.norm(b - a, axis=1) - h)
+
+
 def line_lengths(bend):
     """Change in length of every line from the straight robot, for bending angles
     (2N). Lines run straight from disk to disk, so this is J_LINES @ bend plus a
     small second-order part that matters for strong bends."""
-    h = L / DISKS
-    out = np.zeros((N, LINES))
-    for i, (bx, by) in enumerate(np.reshape(bend, (N, 2)) / DISKS):
-        c, s = np.cos(bx), np.sin(bx)
-        Rx = np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
-        c, s = np.cos(by), np.sin(by)
-        Ry = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
-        p = _HOLES[i:].reshape(-1, 2)
-        a = np.c_[p, np.full(len(p), -h/2)]             # hole in this disk
-        b = np.c_[p, np.full(len(p), h/2)] @ (Rx @ Ry).T    # and in the next one
-        out[i:] += DISKS * (np.linalg.norm(b - a, axis=1) - h).reshape(-1, LINES)
-    return out.ravel()
+    out = np.zeros(N * LINES)
+    for i, (bx, by) in enumerate(np.reshape(bend, (N, 2))):
+        out[LINES * i:] += _through_segment(i, bx, by)
+    return out
 
 
 def line_jacobian(bend, h=1e-5):
-    """Exact change of line lengths per bending angle at `bend` (J_LINES is at zero)."""
-    return np.column_stack([(line_lengths(bend + e) - line_lengths(bend - e)) / (2*h)
-                            for e in np.eye(2*N) * h])
+    """Exact change of line lengths per bending angle at `bend` (J_LINES is at zero).
+    The bends of segment i change only the lines' length within segment i."""
+    J = np.zeros((N * LINES, 2 * N))
+    for i, (bx, by) in enumerate(np.reshape(bend, (N, 2))):
+        J[LINES * i:, 2*i] = (_through_segment(i, bx + h, by) - _through_segment(i, bx - h, by)) / (2*h)
+        J[LINES * i:, 2*i + 1] = (_through_segment(i, bx, by + h)
+                                  - _through_segment(i, bx, by - h)) / (2*h)
+    return J
 
 
 def rotvec(R):

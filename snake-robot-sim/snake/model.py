@@ -20,6 +20,7 @@ G = mujoco.mjtGeom
 # straight robot at the contact experiment's insertion, and the post stands on the floor
 POST_RADIUS, POST_HEIGHT, FLOOR_GAP = .004, .045, .017
 TIP_AXIS_LENGTH, TIP_AXIS_RADIUS = .0165, .0003     # small axes on the tip, labelled by app.py
+CABLE_BREAK = 1e3        # N, only bounds the force of a cable; never reached
 FLOOR_Z = -(CONTACT_INSERTION + K.N * K.L + FLOOR_GAP)
 
 
@@ -76,6 +77,8 @@ def build(contact=False):
         # The drive position follows its command with the lag of the low-level loop
         a = spec.add_actuator(name=t.name, target=t.name, trntype=mujoco.mjtTrn.mjTRN_TENDON)
         a.set_to_position(kp=K_LINE, timeconst=DRIVE_LAG)
+        if K.CABLES:                                  # a cable can pull but not push
+            a.forcelimited, a.forcerange = True, [-CABLE_BREAK, 0]
     spec.option.timestep = TIMESTEP
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     spec.option.gravity = [0, 0, 0]

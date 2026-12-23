@@ -2,7 +2,7 @@
 
 Run from the snake-robot-sim folder: python tools/contact_study.py
 Takes several minutes. Prints the numbers that the README quotes. For another number of
-segments, set SNAKE_SEGMENTS first (Windows: set SNAKE_SEGMENTS=4).
+segments, set SNAKE_SEGMENTS first (Windows: set SNAKE_SEGMENTS=4); for cables, SNAKE_LINES=cables.
 
 Theory. A robot that rests on a rigid post cannot move along the contact normal. A
 yielding motion dy then changes the contact force by -(a dy) / c, where a is the
@@ -65,16 +65,30 @@ def loop_stiffness():
     per_disk = (normal / total)[dofs]                                     # disks, 2
     a = per_disk.reshape(K.N, K.DISKS, 2).mean(axis=1).ravel()
     lines = np.zeros((m.ntendon, 2 * len(dofs)))    # line length per disk joint
-    q = d.qpos.copy()
+    # The line forces also stiffen or soften the chain as it moves, because their moment
+    # arms change: cables in tension squeeze it, and soften it against sideways motion
+    geometric = np.zeros((2 * len(dofs), 2 * len(dofs)))
+    q, force, cols = d.qpos.copy(), d.actuator_force[2:].copy(), dofs.ravel()
     for col, i in enumerate(r.disk_joints.ravel()):
         for sign in (1, -1):
             d.qpos[:] = q
             d.qpos[i] += sign * 1e-5
             mujoco.mj_forward(m, d)
             lines[:, col] += sign * d.ten_length / 2e-5
-    stiffness = C.K_LINE * lines.T @ lines + C.K_BEND * K.DISKS * np.eye(2 * len(dofs))
+            geometric[:, col] -= sign * _moment_arms(m, d)[:, cols].T @ force / 2e-5
+    stiffness = (C.K_LINE * lines.T @ lines + C.K_BEND * K.DISKS * np.eye(2 * len(dofs))
+                 + (geometric + geometric.T) / 2)
     b = per_disk.ravel()
     return float(a @ a / (b @ np.linalg.solve(stiffness, b)))
+
+
+def _moment_arms(m, d):
+    """Line length per joint motion, ntendon x nv."""
+    if d.ten_J.size == m.ntendon * m.nv:
+        return d.ten_J.reshape(m.ntendon, m.nv)
+    dense = np.zeros((m.ntendon, m.nv))
+    mujoco.mju_sparse2dense(dense, d.ten_J, m.ten_J_rownnz, m.ten_J_rowadr, m.ten_J_colind)
+    return dense
 
 
 def critical_delay(loop):

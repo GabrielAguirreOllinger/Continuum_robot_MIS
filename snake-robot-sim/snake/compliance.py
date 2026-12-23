@@ -20,7 +20,7 @@ from collections import deque
 import numpy as np
 
 from . import kinematics as K
-from .control import HI, K_BEND, K_LINE, LO
+from .control import CABLES, HI, K_BEND, K_LINE, LO, MIN_TENSION
 
 COMPLIANCE = 2.0         # C, rad/Nm. ASSUMED
 TAU = 0.15               # s, time constant of the yielding motion. ASSUMED
@@ -29,6 +29,7 @@ MAX_DELAY = 0.3          # s
 FORCE_NOISE = 0.05       # N, standard deviation of the line force sensors. ASSUMED
 DEADBAND = 0.0005        # Nm, ignores small estimation errors
 _PINV = np.linalg.pinv(K.J_LINES)
+SLACK = MIN_TENSION / 4     # N, a cable that pulls less than this counts as slack
 
 
 class DelayLine:
@@ -48,10 +49,17 @@ class DelayLine:
 
 def contact_load(drive, force):
     """External load on every bending angle (Nm), from the drive positions relative
-    to the straight robot and the line forces (positive pushes)."""
-    length = drive - force / K_LINE                  # actual line lengths
-    bend = _PINV @ length
-    bend = bend + _PINV @ (length - K.line_lengths(bend))
+    to the straight robot and the line forces (positive pushes).
+    A slack cable says nothing about its length (its drive may be anywhere past the point
+    where it goes taut), so the bends are found from the taut lines alone."""
+    taut = force < -SLACK if CABLES else np.ones(len(force), bool)
+    if np.linalg.matrix_rank(K.J_LINES[taut]) < 2 * K.N:
+        taut[:] = True                               # too few taut cables: use them all
+    force = np.where(taut, force, 0)
+    pinv = _PINV if taut.all() else np.linalg.pinv(K.J_LINES[taut])
+    length = (drive - force / K_LINE)[taut]          # actual line lengths
+    bend = pinv @ length
+    bend = bend + pinv @ (length - K.line_lengths(bend)[taut])
     return K_BEND * bend - K.line_jacobian(bend).T @ force
 
 

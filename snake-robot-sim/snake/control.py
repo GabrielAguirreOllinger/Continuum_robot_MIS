@@ -20,6 +20,10 @@ MAX_BEND = 1.0           # rad in each bending direction, per segment
 LO = np.r_[-np.pi, 0.0, [-MAX_BEND] * (2*K.N)]
 HI = np.r_[np.pi, 0.10, [MAX_BEND] * (2*K.N)]
 MAX_SPEED = np.r_[1.5, 0.08, [1.5] * (2*K.N)]      # rad/s, m/s, rad/s
+# Cables (config.py) can only pull. Every cable then keeps at least this tension, so that
+# none goes slack in free space. ASSUMED
+CABLES = K.CABLES
+MIN_TENSION = 2.0        # N
 
 # 1 cm of tip error counts as much as 1/ORI_WEIGHT rad
 POS_WEIGHT, ORI_WEIGHT = 100.0, 1.0
@@ -113,11 +117,32 @@ def solve_step(psi, target, dt, wish=None):
 
 def line_forces(bend):
     """Nominal statics, Eq. (13) without tip load: J_q_psi^T tau = grad E.
-    Positive force pushes. Of all balanced sets, the smallest one is used."""
-    return _STATICS @ bend
+    Positive force pushes. Push-pull lines: of all balanced sets, the smallest one.
+    Cables: the smallest balanced set in which every cable pulls with MIN_TENSION or more."""
+    return _pretensioned(bend) if CABLES else _STATICS @ bend
 
 
 _STATICS = np.linalg.pinv(K.J_LINES.T) * K_BEND
+_SEGMENT_OF_LINE = np.repeat(np.arange(K.N), K.LINES)
+
+
+def _pretensioned(bend):
+    """Forces that balance the bends exactly (with the line map at these bends, so the
+    pretension adds no moment), plus for each segment just enough tension that its least
+    loaded cable pulls with MIN_TENSION. Pretension along a segment's three cables adds no
+    bending moment; at a bend, the directions that add none (the null space of J^T) are
+    tilted a little, and these are used instead."""
+    J = K.line_jacobian(bend)
+    pinv = np.linalg.pinv(J.T)
+    f = pinv @ (K_BEND * bend)
+    ones = np.zeros((K.N * K.LINES, K.N))
+    ones[np.arange(K.N * K.LINES), _SEGMENT_OF_LINE] = 1
+    tension = ones - pinv @ (J.T @ ones)        # one column per segment, adds no moment
+    p = np.zeros(K.N)
+    for _ in range(6):                          # converges in 2 or 3 steps
+        over = f - tension @ p + MIN_TENSION    # > 0: a cable pulls too little
+        p += np.array([over[_SEGMENT_OF_LINE == j].max() for j in range(K.N)])
+    return f - tension @ p
 
 
 def line_positions(psi, compensate=True):

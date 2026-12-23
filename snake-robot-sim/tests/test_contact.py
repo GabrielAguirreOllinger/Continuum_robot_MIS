@@ -63,7 +63,10 @@ def test_delay_line():
 def test_yielding_lowers_the_force(loop):
     """Without delay the robot settles, and yielding divides the force by 1 + loop gain:
     about 5 with six segments, 1.4 with two."""
-    stiff, soft = push(0, gain=0)[0], push(0)[0]
+    # Cables: the linear theory holds while no cable is slack. A push of 20 mm past the post
+    # slackens six cables without yielding (README, Cables), so push only 4 mm past it
+    x = .004 if K.CABLES else -.012
+    stiff, soft = push(0, gain=0, x=x)[0], push(0, x=x)[0]
     assert np.ptp(stiff) < .02 and np.ptp(soft) < .02
     assert soft.mean() / stiff.mean() == pytest.approx(1 / (1 + loop), rel=.15)
 
@@ -77,11 +80,20 @@ def test_long_delay_with_force_feedback(loop):
     """Unstable well beyond the predicted limit. Where the theory finds no limit within the
     program's range (loop gain below 1, as with two segments), stable at the longest delay."""
     limit = S.critical_delay(loop)
+    # Cables: the finer disk chain, which the theory leaves out, is more stable than
+    # predicted at four segments (README, Cables), so test further past the prediction
+    margin = 1.6 if K.CABLES else 1.4
     if limit < Q.MAX_DELAY / 1.4:
-        delay = min(Q.MAX_DELAY, max(.12, 1.4 * limit))
+        delay = min(Q.MAX_DELAY, max(.12, margin * limit))
         f, x = push(delay, seconds=max(6, 40 * delay))   # slower growth at longer delays
-        assert f.min() == 0 and f.max() > .4     # repeatedly leaves and hits the post
-        assert np.ptp(x) > .005
+        if x.min() < 0:
+            # The swings have carried the tip round the post, past its surface at 8 mm, to
+            # the target. This happens with cables at four segments, where slack cables
+            # let the robot swing sideways
+            assert K.CABLES and f.max() == 0
+        else:
+            assert f.min() == 0 and f.max() > .4     # repeatedly leaves and hits the post
+            assert np.ptp(x) > .005
     else:
         f, x = push(Q.MAX_DELAY, seconds=10)
         assert np.ptp(f) < .02 and np.ptp(x) < 5e-4
